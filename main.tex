@@ -1,9 +1,3 @@
-%% Papier complet HCII 2027 (EPCE), tire de la seconde proposition (papers/HCII27_Miroir/proposition-hcii2027.md).
-%% Echeance annoncee : 29 janvier 2027, 10 a 20 pages LNCS. A VERIFIER sur la page officielle avant le depot.
-%% Chaque chiffre est recalcule par verify_sections.py (carnet HCII27_Miroir_statistics.ipynb) ; ne pas en ajouter sans controle.
-%% Aucun tiret cadratin.
-
-%% Sans en-tetes courants ni numeros de page : liste de controle HCII (2023, item 3) ; celle de 2027 n est pas encore publiee.
 \documentclass{llncs}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -15,8 +9,6 @@
 \usepackage{multirow}
 \usepackage[hyphens]{url}
 
-%% Flottants : le tableau des criteres est haut ; avec les reglages par defaut il partait APRES les references, et le tableau 3 derriere
-%% lui (vu sur les vignettes du 10 nov. 2026, aucun compteur ne l avait signale).
 \renewcommand{\topfraction}{0.92}
 \renewcommand{\bottomfraction}{0.6}
 \renewcommand{\textfraction}{0.06}
@@ -25,12 +17,12 @@
 \setcounter{bottomnumber}{2}
 \setcounter{totalnumber}{5}
 
+
 \begin{document}
 
-\title{A Pilot That Learns and a Twin That Watches:\\Testing a Cognitive Pilot Model\\Against Pilots It Has Never Seen}
-\titlerunning{A Pilot That Learns and a Twin That Watches}
-
-\author{Daril Kengne Wambo\thanks{Corresponding author.} \and Vanessa Mankejeu Ngolong \and Roger Nkambou}
+\title{Recognising Procedure Steps from Recorded Actions in a Flight Simulator}
+\titlerunning{Recognising Procedural Actions from Simulator Traces}
+\author{Daril Raoul Kengne Wambo\thanks{Corresponding author.} \and Roger Nkambou \and Vanessa Mankejeu}
 \authorrunning{D. Kengne Wambo et al.}
 \institute{Centre de recherche en intelligence artificielle (CRIA),\\
 Universit\'e du Qu\'ebec \`a Montr\'eal, Montr\'eal QC H2X 3Y7, Canada\\
@@ -39,623 +31,75 @@ Universit\'e du Qu\'ebec \`a Montr\'eal, Montr\'eal QC H2X 3Y7, Canada\\
 \maketitle
 
 \begin{abstract}
-Flight instructors judge a trainee from the seat behind, one flight at a time. A digital twin of the pilot could follow every flight
-against the written procedure and anticipate the trainee's next actions, provided it can do so for a pilot it has never seen. We test
-this on VC-PILOT, an ACT-R pilot whose procedures are held as declarative knowledge drawn from a procedure ontology. Read in reverse,
-the same knowledge becomes a mirror that tracks which step of the procedure a pilot is on; played twenty seconds ahead on an aircraft
-trajectory taken from other pilots in the same state, it becomes a twin that predicts when the pilot's next actions will come. On 211
-simulator take-offs by twelve pilots, nominal and with engine failures, the mirror agreed with an offline reading of the same flights on
-all 1,686 actions after one correction. In an exploratory evaluation where each pilot is held out and no predictor chooses the test
-pairs, the twin beat the pilot's own record for 11 of 12 pilots. Against baselines learned from the data its standing depends on how
-late actions are scored: among actions that came within twenty seconds it had the lowest error (1.53\,s), but its edge, 0.15 to 0.24\,s
-per pilot, is not established on twelve pilots, and when late actions are counted at the window's edge a learned baseline does better.
-Removing ACT-R's cognitive latencies left the predictions unchanged overall, yet the procedure the model plays ahead carries information
-the data alone do not: given the model's raw forecast, the learned baseline improved for 10 of 12 pilots. The twin's edge was largest for
-actions cued by the aircraft's state. A frozen test of the model's learning failed. The timing of take-off thrust proved personal (intraclass correlations
-of 0.69 to 0.88 once expertise and practice are accounted for), the response to a failure did not.
-
-\keywords{Cognitive digital twin \and ACT-R \and Pilot modelling \and Individual differences \and Pre-registration \and Flight simulation}
+Simulator recordings describe aircraft states and control movements, while activity analysis requires meaningful procedure steps. We study a read-only observer that reuses an explicit procedure model to recognise completed actions and attach them to named tasks. The method compares recorded control states with task targets while tracking procedure transitions. Evaluation replays nominal take-offs and take-offs involving engine failures and compares the recognised actions with an offline extraction. This paper concentrates on recognition coverage, temporal agreement and disagreement cases. It distinguishes agreement between implementations from agreement with an instructor's judgement. Future research will add independent instructor annotations and evaluate whether task-labelled traces help instructors review simulated flights.
+\keywords{Activity recognition \and Cognitive ergonomics \and Model tracing \and Flight simulation \and Procedural knowledge}
 \end{abstract}
 
-%% ====================================================================================================
 \section{Introduction}
+Simulator traces record what controls and aircraft states changed. An instructor reviewing a flight needs those changes linked to meaningful actions: applying take-off power, retracting the landing gear, or abandoning a take-off. An explicit procedure can supply that link and make the interpretation inspectable.
 
-In flight training the instructor is the measuring instrument. Seated behind the trainee, the instructor follows the procedure step by
-step, notices that the gear came up late or that the flaps were retracted early, and anticipates the next mistake before it happens.
-Simulators record every flight, but a recording does not say which step of the procedure the trainee was on, whether an action came
-late, or what the trainee was about to do. Those are the questions an instructor answers, and they are what a digital twin of the pilot
-would have to answer to be of use to a training organisation.
+We study one question: can the knowledge used to execute a procedure also recognise its observable actions from simulator traces? A read-only observer, called the mirror, follows recorded flights without issuing commands. Each recognition is tied to a named task and its target control state. This supports activity analysis and the inspection of procedural sequences.
 
-Such a twin has to meet three demands. It must \emph{follow} a pilot's flight closely enough to name the step being executed. It must
-\emph{anticipate} the timing of the pilot's next actions, since a missing action can only be flagged once it is overdue. And it must do
-both for a pilot it has \emph{never seen}, because a trainee is new by definition. A fourth demand concerns the model behind the twin
-rather than the twin itself: if the same model is to stand in for trainees when a procedure or a cockpit is redesigned, its skill should
-improve with practice the way a person's does.
+We evaluate whether the observer can assign the same task names and action times as an offline program that can inspect whole flights. This comparison tests whether the procedure descriptions can support a trace that instructors can inspect during a debriefing.
 
-Cognitive architectures have flown aircraft in simulation for a long time~\cite{jones_tacair_1999,zemla_2011_actr_taxiing}, and some
-have been compared with pilots~\cite{xu_computational_2024}. The comparison is usually made on group averages, and the few models that
-follow individual pilots trace their behaviour in specific situations, such as their response to an alert~\cite{klaproth_neuroadaptive_2020,blum_anticipation_2022}.
-A twin is judged differently: on one person at a time, over whole procedures, and against a demanding alternative. Whatever a cognitive model predicts about a pilot, one could also predict from that pilot's own past flights, or
-from the events of the current flight, without any cognitive model at all. A twin earns its keep only if it does better than these.
-
-We build on VC-PILOT~\cite{kengne_cpilot_2026}, an ACT-R pilot~\cite{anderson2004integrated} whose procedures are not written as
-production rules but held as declarative knowledge, read from a procedure ontology~\cite{courtemanche_ontological_2022} by a small,
-fixed set of generic rules. Because the procedure is data, the same knowledge can be used three ways: to fly the aircraft, to read a
-pilot's flight against the procedure (the \emph{mirror}), and to run ahead of the aircraft and say what the pilot will do next (the
-\emph{twin}). We ask four questions. Does the skill the model acquires through practice match pilots it was never tuned on? Can the
-mirror follow a pilot's flight? Does the twin anticipate a pilot better than the pilot's own record, better than baselines that know
-what has already happened in the flight, and better than a learned predictor given the same information, and which part of the model
-does the predicting? And what, in an individual pilot's timing, is predictable at all?
-
-The paper makes four contributions. First, a mirror that reads a pilot's flight through the knowledge the agent flies with, so that a
-deviation is reported against a named step of the procedure rather than as an anomaly score. Second, a pilot-by-pilot evaluation of the
-twin, in which each pilot is predicted from earlier flights only and everything else is learned from the other pilots, against the
-pilot's own record, against baselines that follow the flight, against a learned predictor, and against the same model stripped of its
-cognitive latencies. It shows that ACT-R's timing adds nothing measurable to the prediction, that baselines learned from the data come
-close or do better depending on how late actions are scored, and where the twin helps: for actions cued by the aircraft's state.
-Third, the observation that the timing of take-off thrust is a stable personal signature while the response to a failure is not, and
-what this implies for training and for monitoring. Fourth, a record of criteria with their failures: the model's learning plateaued
-against held-out pilots, alerts on omitted actions fell short of their target, and a review of our own evaluation found that the twin
-had been allowed to choose its test pairs, which, once corrected, reduced its advantage. Every criterion was written, with its threshold,
-and time-stamped in version control before it was computed~\cite{nosek_preregistration_2018}; amendments are dated, and a failure is
-never removed by a change made to pass it.
-
-%% ====================================================================================================
 \section{Related Work}
+Model tracing follows observed actions through a task model and is central to cognitive tutoring~\cite{anderson_cognitive_tutors_1995}. In aviation, the Crew Activity Tracking System relates observed actions to expected activities~\cite{callantine_cats_2001}. These systems establish the relevance of explicit procedural knowledge for interpreting behaviour.
 
-\paragraph{Cognitive pilots.} TacAir-Soar, built in Soar~\cite{laird2012soar}, flew most of the fixed-wing missions of large
-simulated exercises of the United States military~\cite{jones_tacair_1999}. In ACT-R~\cite{anderson2004integrated,ritter2019actr}, a
-model of jetliner taxiing was compared with pilots' trajectories at a real airport~\cite{zemla_2011_actr_taxiing}, and two models of
-pre-flight and take-off were compared with
-pilots flying the same tasks, with errors of 0.8 to 13.2\,\% on performance and workload~\cite{xu_computational_2024}. Our earlier work moved a pilot's procedures out of production rules into a
-procedure ontology, so that one interpreter flies different aircraft~\cite{kengne_cpilot_2026}. Closest to our question, Klaproth and
-colleagues traced pilots' responses to flight-deck alerts with an ACT-R model informed by EEG~\cite{klaproth_neuroadaptive_2020}, Blum and
-colleagues anticipated the actions of thirteen pilots with a model of individual differences~\cite{blum_anticipation_2022}, Klaproth
-and colleagues later modelled pilots' anticipation with instance-based learning, eye tracking and a passive brain-computer
-interface~\cite{klaproth_anticipation_2024}, and an ACT-R model of
-control-room operators has served as a human digital twin~\cite{balaji_digital_twin_2023}. To our knowledge, none has been compared, pilot
-by pilot and with each pilot held out, against the pilot's own record, against baselines that follow the flight and against a learned
-predictor given the same information.
+ACT-R is a cognitive architecture that represents knowledge as declarative facts and executable rules~\cite{anderson2004integrated}. Prior cognitive pilots demonstrate simulation-based procedural execution~\cite{jones_tacair_1999,zemla_2011_actr_taxiing}. VC-PILOT represents procedures as knowledge interpreted by generic rules~\cite{kengne_cpilot_2026}. The present work evaluates reuse of that knowledge for action recognition, with a focus on the meaning and limits of replay agreement.
 
-\paragraph{Recognising and predicting the operator.} Following a person's actions through the model that performs the task is
-\emph{model tracing}, the core of cognitive tutors~\cite{anderson_cognitive_tutors_1995}; a cognitive driver model has detected lane
-changes in the same way~\cite{salvucci_lane_change_2007}. In aviation, the crew activity tracking system, the closest precursor of our
-mirror, compared pilots' actions with the activities expected from the flight's state to detect errors~\cite{callantine_cats_2001}, and
-later systems recognised pilot activity, plans and goals
-online to adapt assistance~\cite{honecker_pilot_activity_2017,kunzel_plan_goal_2024}. Recognising a plan from the actor's own model is
-also how goal recognition is cast as planning~\cite{meneguzzi_goal_recognition_2021}, and predicting another agent from a model of its
-type is a familiar case of agents modelling agents~\cite{albrecht_modelling_agents_2018}. The mirror belongs to this family: the plan
-library is known, the actions are observable, and what it adds is a procedure held as data and a test on pilots it has never seen. When
-the next actions will occur, rather than which, has been learned from data for everyday activities~\cite{abu_farha_anticipating_2018}
-and for pilots' responses to air traffic control~\cite{wustenbecker_response_time_2026}; a learned predictor of this kind is one of our
-baselines.
+\section{Procedure-Based Recognition}
+A procedure consists of tasks with predecessor conditions, constraints on aircraft state and target actions. A target action names a simulator parameter and the value it should reach. For example, the landing-gear lever reaching its retracted position provides evidence of the gear-up action. It does not establish that every associated verbal check was performed.
 
-\paragraph{Skill and state.} Production compilation turns declarative instructions into fast task-specific rules~\cite{taatgen_lee_2003}
-and accounts for how people learn to operate a flight management system from instructions~\cite{taatgen_robust_2008}; threaded
-cognition explains how concurrent tasks share the same resources~\cite{salvucci_threaded_2008}. Neuroadaptive and assistance systems
-infer the pilot's mental state from physiology and behaviour~\cite{klaproth_neuroadaptive_2020,russwinkel_cognitive_assistance_2020},
-and ACT-R models have represented the effect of fatigue~\cite{gunzelmann_sleep_deprivation_2009}. We test whether such a state improves
-the twin's predictions; it does not.
+The observer reads recorded states or simulator telemetry and sends no commands. It compares the control parameter with the target of the pending action, requires that the target be sustained for one second, and records completion. Procedure transitions cover a normal take-off, a rejected take-off, and a take-off continued after an engine failure. A rejected take-off means stopping on the runway; a continued take-off means climbing after the decision speed at which stopping is no longer the planned response.
 
-\paragraph{Individuals and populations.} Predicting an individual from few observations is a classic problem of empirical Bayes: an
-individual estimate is shrunk toward the population in proportion to how much individuals actually differ~\cite{efron_morris_1975}.
-Learner models do the same for skill: knowledge tracing follows the mastery of each step of a procedure~\cite{corbett_knowledge_tracing_1995},
-individualised variants learn per-student parameters~\cite{yudelson_individualized_2013}, and hierarchical models of response time
-separate a person's speed from the time an item demands~\cite{van_der_linden_hierarchical_2007}. Our twin is closer to the last: it
-learns a pilot's timing, not a pilot's mastery. The same variance decomposition gives the intraclass correlation~\cite{shrout_fleiss_1979},
-which we use to ask which parts of a pilot's timing are personal, keeping in mind that a reliably fast, uniform response can show little
-between-person variance even when individuals do differ~\cite{hedge_reliability_2018}.
+The observer tracks observable steps. Callouts, visual checks and intentions require additional evidence. ACT-R supplies a procedural execution environment; the recognition evaluation does not isolate a benefit of cognitive processing latencies over an equivalent state machine.
 
-%% ====================================================================================================
-\section{One Body of Knowledge, Three Uses}
-\label{sec:system}
+\section{Participants, Data and Evaluation}
+The corpus holds 211 take-offs: 104 nominal, 63 rejected after an engine failure on the runway and 44 continued after a failure. Twelve participants flew a fixed-base simulator running the FlightFactor A320 under X-Plane~11.55. The recordings contain aircraft states and controls sampled at 10 Hz.
 
-\subsection{Procedures as declarative knowledge}
+The project records classify five participants as qualified on the Airbus A320, two as licensed pilots without that qualification and five as novices. The categories record prior qualifications and experience. The available recruitment materials give no flight-hour threshold for the novice category.
 
-A procedure is a set of tasks. Each task carries one or more \emph{actions}, a cockpit parameter and the value it must reach (thrust
-levers at take-off thrust, gear lever up), \emph{preconditions} on earlier tasks, and \emph{constraints} on the aircraft's state (a
-speed, a height). Tasks belong to a procedure: the normal take-off, the rejected take-off, and the take-off continued after an engine
-failure past the decision speed. Table~\ref{tab:glossary} gives the few terms of aviation the paper needs.
+\paragraph{Ethics and privacy.}
+Pilot-AI received ethics approval, and participants agreed to take part. Its protocol called for written consent before the experiment. A related publication from the project reports written consent for its own analysed cohort~\cite{ghaderi_eye_2023}. The consent form specifies removal of identifying information before analysis, restricted sharing of anonymised data among project partners, and destruction after seven years. It restricts use of the data to the project.
 
-A fixed set of 37 generic production rules interprets these tasks~\cite{kengne_cpilot_2026}. They retrieve the next task whose
-preconditions hold, wait for its constraints, act, and verify that the action took effect; no rule names a task. Practice changes this
-behaviour through two standard ACT-R mechanisms. Production compilation fuses the retrieval of a task and its execution into a
-task-specific rule nobody wrote~\cite{taatgen_lee_2003}, and utility learning, driven by a reward at the end of each task, decides when
-the compiled rule wins over the generic rules it came from. One further rule was written to let the agent raise the gear as soon as a
-positive climb is seen instead of following the written order; once the written order itself was corrected to put gear up first
-(Section~\ref{sec:mirror-results}), that rule no longer applies. When a failure is detected, the interpreter switches procedure, for
-instance from the normal to the rejected take-off.
+\paragraph{Replay protocol.}
+Recorded flights are replayed to the observer in sequence. An offline extraction provides reference event identities and timestamps. Comparisons report matched reference actions, additional observer recognitions and temporal differences on matched actions. Events are matched within each flight by task identifier and simulator parameter. The observer timestamp is the entry into the final retained target interval, after accounting for cancelled recognitions, relative to the replay's time-zero marker. The offline reference dates the beginning of a qualifying interval. Timing differences are absolute differences for matched keys, pooled over actions. Additional recognitions are counted only for actions the offline method can judge. All times use the replay's source-aligned time scale; its wall-clock alignment and simulated-time conversion must be distinguished when interpreting latency. The offline extraction shares procedural knowledge with the observer; agreement therefore measures implementation consistency and is not an independent human assessment of procedural correctness.
 
-\begin{table}[t]
-\caption{The aviation terms used in this paper.}
-\label{tab:glossary}
-\centering\small
-\begin{tabular}{@{}p{3.7cm}p{8.1cm}@{}}
-\toprule
-Term & Meaning \\
-\midrule
-Time zero & Start of the take-off roll, dated as brake release in the source recordings. \\
-Take-off thrust & Thrust levers set to take-off power, after a stabilisation at about 50\,\%. \\
-V1 & Decision speed: below it a failure leads to a rejected take-off, above it the take-off continues. \\
-Rotation, liftoff & The pilot raises the nose; the wheels leave the ground. \\
-Gear up, thrust reduction & Landing gear retracted after liftoff; thrust reduced to climb power at a set height. \\
-Flaps 1, flaps 0 & Successive retraction of the wing flaps as speed increases. \\
-Rejected take-off & Take-off abandoned on the runway: thrust to idle, reverse thrust, maximum braking. \\
-Continued take-off & Take-off pursued on one engine after a failure above V1. \\
-\bottomrule
-\end{tabular}
-\end{table}
+\section{Recognition Results}
+The revised observer matched all 1,686 reference entries. Each entry pairs a task with a control. When a pilot moves both engine levers together, each lever can contribute a separate entry. The median absolute temporal difference was 0.08 s, with a maximum of 1.85 s. One additional recognition, a brake application during a rejected take-off, appeared among 1,687 observer recognitions. These are pooled action-level results; repeated actions from the same pilot are not independent participants.
 
-\subsection{The mirror: reading a flight against the procedure}
+The preceding implementation recognised 1,680 of 1,686 reference actions, with a median temporal difference of 0.21 s and four additional recognitions among 1,684 outputs. The implementation was revised using these recordings. The later replay is consequently a development evaluation on the same corpus. These two evaluations describe the development history; a new participant sample is needed for a confirmatory test.
 
-The mirror runs the same knowledge without acting. It reads the aircraft's state, from a recording or live from the simulator, and
-writes nothing back. For the task the pilot should be on, it compares each action's parameter with its target; an action counts as
-done once the parameter has reached its target and held it for one second, so that a hesitation shorter than a second does not break it.
-For every task the mirror logs when it was done and whether it came early, late or not at all with respect to qualified pilots, and when
-a failure appears it follows the pilot into the corresponding procedure. Offline, it reads recorded flights; live, an ACT-R model follows
-the flight in parallel, as the agent would fly it. Only actions the recordings show can be recognised: of the 131 tasks of the three
-take-off procedures, 35 end in such an action, and the others are callouts, checks and monitoring that the mirror cannot see. In the terms
-of plan recognition, the plan library is known and the actions are observable; the mirror tracks observable steps rather than inferring
-hidden intentions.
-
-\subsection{The twin: running the model ahead of the aircraft}
-
-The twin makes two kinds of prediction. The first is immediate: when the mirror's model reaches a task, it predicts the pilot's action
-at the time the model is ready, plus an offset learned for that pilot. The offset is the pilot's median deviation on earlier flights,
-shrunk toward the median of other pilots as
-\begin{equation}
-J = \frac{n\,\tilde{x}_{\mathrm{pilot}} + K\,\tilde{x}_{\mathrm{others}}}{n + K},
-\label{eq:shrink}
-\end{equation}
-where $\tilde{x}$ denotes a median, $n$ is the number of the pilot's earlier observations, and $K = 16$ was chosen on the calibration
-pilots alone. With few flights the pilot is predicted like everyone else; with many, from the pilot's own flights.
-
-The second prediction looks ahead. Every five seconds a copy of the model, reset to the mirror's current position in the procedure, runs
-twenty seconds ahead in simulated time. The aircraft it flies against is extrapolated from the five most similar moments in other
-pilots' flights: on the ground, those with the closest airspeed and acceleration; in the air, the closest height, vertical speed and
-airspeed. The trajectory follows their median changes over the next twenty seconds; the levers are not extrapolated, since moving them
-is the model's job, and the copy's commands go to a stand-in simulator, never to the real one. The copy is \emph{ready} for a task when it
-has retrieved the task, seen its constraints hold on the extrapolated trajectory, and executed its actions; that instant, plus the
-pilot's offset for the task, is the model's prediction $A$. Two further details matter. The recorded flights are timed in simulated
-seconds, and the simulator in which the pilots flew ran about 9\,\% slower than the clock, whereas ACT-R runs in wall-clock seconds; the
-trajectory is therefore stretched by the ratio measured on each flight. And the prediction in service is a weighted average,
-$H = 0.75\,A + 0.25\,B$, of $A$ and a reference $B$, the pilot's shrunk median delay of the action since time zero, or since the failure
-for the actions of a failure procedure. Table~\ref{tab:parameters} lists the values the twin runs with and where each comes from. Each
-prediction carries an interval meant to contain the action four times out of five, learned on the calibration pilots; on the validation
-pilots it contained 70\,\% of their actions, at the lower edge of the range we had required, and fewer of those predicted 10 to 20\,s
-ahead. Figure~\ref{fig:timeline} shows what the twin said, ten seconds ahead, during one take-off of a pilot it had not been calibrated on.
-
-\begin{table}[t]
-\caption{What the twin runs with. ACT-R parameters are those of the forecasting copy; the cognitive-state inputs scale some of them, with
-gains set on the calibration pilots (stress 0, fatigue 0.5, vigilance 0, workload 0.5).}
-\label{tab:parameters}
-\centering\scriptsize
-\begin{tabular}{@{}p{3.3cm}p{2.6cm}p{5.9cm}@{}}
-\toprule
-Quantity & Value & Source \\
-\midrule
-Production cycle (\texttt{:dat}) & 0.05\,s & ACT-R default; the stress input would lengthen it, its gain is 0 \\
-Retrieval latency factor (\texttt{:lf}) & $1 + $ workload & ACT-R default at zero workload; the mapping is not calibrated \\
-Retrieval threshold (\texttt{:rt}) & $-0.61$ to $-0.09$ & Scaled by fatigue; literature values, not fitted on our pilots \\
-Activation noise (\texttt{:ans}) & 0.5 & Set by hand; each prediction has its own random seed \\
-Utility threshold, utility noise & 2.31; 0 & Literature value; no utility noise in the forecasting copy \\
-Motor initiation, visual attention & 0.15\,s each & Set by hand for stable flight \\
-Gesture durations & per action type & From the agent's action registry; part of the instant the copy is ready \\
-Offset weight $K$ (Eq.~\ref{eq:shrink}) & 16 & Chosen on the calibration pilots \\
-Blend weight of $A$ in $H$ & 0.75 & Chosen on the calibration pilots \\
-Analogues, horizon, step & 5; 20\,s; 5\,s & Fixed before the evaluation \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The mirror and the twin run live next to the simulator, in a dashboard that shows the step the pilot is on, the predicted time of the
-next actions with their intervals, and the actions that are overdue. We have run it in live sessions with our own agent at the
-controls; it has not yet watched a human pilot live.
-
-\begin{figure}[t]
+\begin{table}[ht]
+\caption{Replay agreement with the offline extraction. Counts concern observable actions rather than all cognitive steps of the procedure.}
 \centering
-\includegraphics[width=\linewidth]{fig_timeline.pdf}
-\caption{One nominal take-off of validation pilot 11. Open circles: actions recognised by the mirror. Diamonds: what the twin predicted
-about ten seconds earlier, with its 80\,\% interval; the tick marks when the prediction was made. Four of the five actions fall inside
-their interval; the thrust reduction came 2.8\,s after its interval closed. The first two actions precede the roll, when the twin does
-not yet predict.}
-\label{fig:timeline}
-\end{figure}
-
-%% ====================================================================================================
-\section{Data and Protocol}
-\label{sec:protocol}
-
-\paragraph{Pilots, simulator and flights.} Twelve pilots flew take-offs in a fixed-base simulator running the FlightFactor A320 under
-X-Plane~11.55: five type-rated airline pilots, two licensed pilots and five novices. The recordings hold the aircraft's state and the
-pilot's controls at 10\,Hz; heart rate, pupil size and an EEG workload index, recorded in the same study, enter only the estimated
-cognitive state. Whether autobrake was armed is not recorded. The corpus holds 211 take-offs: 104 nominal, 63 rejected after an engine failure on the runway (at a median
-of 84\,kt) and 44 continued on one engine after a failure above the decision speed. Each pilot flew between 4 and 21 take-offs; one pilot
-flew four nominal take-offs only, so the responses to a failure come from eleven pilots. Half of the take-offs contained a failure, which
-the pilots could therefore expect. The time of each failure is dated from the engines' fuel flows. A separate test of the learning model
-used 129 nominal take-offs from the same study. The flight data and the procedure ontology belong to the project's industrial partners
-and cannot be released.
-
-\paragraph{Time base.} The recordings are timed in simulated seconds, and the simulator ran slower than the clock: the ratio of
-wall-clock to simulated time over a flight had a median of 1.087 (90th percentile 1.195, maximum 2.67). Delays and errors are given in
-simulated seconds, the time base of the data; Section~\ref{sec:own} also reports the main comparison without the 15 flights whose ratio
-exceeds 1.2.
-
-\paragraph{Ethics.} \textbf{[To be completed by the authors: the committee that approved the data collection, its reference number,
-and the consent given by participants, including for secondary analysis.]} The authors received the recordings without the pilots'
-identities.
-
-\paragraph{Calibration, validation and pre-registration.} Six pilots (2, 3, 5, 6, 7 and 10) served for calibration, and everything that
-can be tuned was tuned on them, including the twin's own parameters (Table~\ref{tab:parameters}). The other six (4, 8, 9, 11, 12 and 13)
-were held out, and judged blind for the last time on 8~November~2026; later corrections were judged again on them, no longer blind.
-Before each computation, the criterion, its threshold and our predicted outcome were committed to the project's version control, which
-is not public; an amendment is dated and the first judgement kept. We call a criterion pre-registered only when it was frozen before the
-data it judges had been seen. The cross-validated comparisons of Section~\ref{sec:own} were specified before they were computed, but
-after earlier results on the same pilots; they are exploratory.
-
-\paragraph{The pilot's own record, cross-validated.} The comparisons of Section~\ref{sec:own} use every pilot. To judge one pilot, the
-other eleven provide everything that is learned, and the pilot is predicted, flight after flight, from earlier flights alone. Where a
-prediction uses the pilot's record, it shrinks it toward the other pilots as in Eq.~\ref{eq:shrink}, with $K$ estimated as the ratio of
-within-pilot to between-pilot variance, on the other eleven pilots, by a one-way analysis of variance on values winsorised at their 5th
-and 95th percentiles~\cite{efron_morris_1975}.
-
-\paragraph{Measures.} A prediction is made at time $t$. It is judged on the pilot actions that come in the next $h$ seconds, $h = 10$ or
-20, for the tasks of the procedure in force at $t$ that the mirror has not yet closed, leaving out actions that follow a failure the
-predictor could not yet have seen. No predictor chooses these pairs, and every predictor is judged on all of them: 1,262 at 10\,s and
-2,042 at 20\,s. Each prediction is brought inside the window $[t, t + h]$, and a predictor that makes none counts as predicting $t + h$.
-The error is the median absolute difference between predicted and actual time. For each comparison, the per-pilot difference of median
-errors is our unit. Our main test is an exact sign-flip permutation test over the twelve pilots, one-sided,
-with Holm's correction over the five comparisons we declared in advance; we also give the mean difference with its $t$ interval, the
-count of pilots, and the pooled difference with a 95\,\% interval from 10,000 bootstrap resamples of pilots.
-
-%% ====================================================================================================
-\section{Results}
-\label{sec:results}
-
-Table~\ref{tab:criteria} lists every pre-registered criterion discussed in this paper with its verdict. We take the four questions in
-turn.
-
-\begin{table}[!tp]
-\caption{Criteria and their verdicts. \emph{Frozen}: pre-registered, protocol frozen before any flight, pilots held out.
-\emph{First run}: the first judgement of the criterion. \emph{Corrected}: judged again after a correction, on data already seen.
-\emph{Cross-val.}: all twelve pilots, each predicted without being learned from; exploratory.}
-\label{tab:criteria}
-\centering\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}p{4.45cm}p{1.2cm}p{4.15cm}l@{}}
+\begin{tabular}{lrr}
 \toprule
-Criterion & Run & Result & Verdict \\
+Measure & Earlier implementation & Revised implementation \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{A pilot that learns: six modelled pilots against six held-out pilots, 60 flights}} \\
-Liftoff to gear up matches the pilots & frozen & 11.6\,s against 5.5\,s, difference 6.1\,s (99\,\% interval 4.8 to 7.8) & FAIL \\
-Thrust reduction before the first flaps & frozen & 57 of 57 flights against 34 of 35 & PASS \\
-Gear up before thrust reduction; omissions; slope of learning & frozen & too few events to decide (8 criteria) & inconclusive \\
-Thrust reduction: height and time after liftoff & frozen & 1,581 against 1,700\,ft; 27.0 against 36.4\,s & FAIL \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{The mirror, replaying all 211 take-offs}} \\
-Actions recognised (at least 90\,\%) & first run & 1,680 of 1,686; 1,686 after correction & PASS \\
-Median lag (at most 1.5\,s) & first run & 0.21\,s; 0.08\,s after correction & PASS \\
-False recognitions (at most 10\,\%) & first run & 4 of 1,684; 1 of 1,687 after correction & PASS \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{The twin}} \\
-Next action: the pilot's offset beats the generic model & first run & 12 of 12 pilots & PASS \\
-Next action: beats the other pilots' offset & first run & 6 of 12 pilots & FAIL \\
-\quad same, with $K$ set on calibration pilots & corrected & 6 of 6 validation pilots & PASS \\
-Twenty seconds ahead: beats reference $B$ in error & first run & 5 of 6 at 10\,s and at 20\,s & PASS \\
-\quad and predicts as many actions as $B$ & first run & 0.88 against 0.94 of actions at 10\,s & FAIL \\
-\quad after a failure assumed in advance & first run & 2 of 5 pilots & FAIL \\
-\quad an estimated cognitive state improves it & corrected & 2 of 6 pilots; $+0.012$\,s & FAIL \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{The twin against the pilot's own record (exploratory; first analysis, pairs chosen by the twin)}} \\
-Personalised twin beats the pilot's own record & cross-val. & 11 of 12 at 10 and 20\,s & PASS \\
-Twin beats the event baseline & cross-val. & 9 of 12 at 20\,s; 7 of 12 at 10\,s & PASS (20\,s) \\
-Personalising the twin further improves it & cross-val. & 5 of 12; worse by 0.07\,s & FAIL \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{Same, no predictor choosing the pairs; 20\,s; Holm over five comparisons}} \\
-Twin beats a learned baseline & cross-val. & 9 of 12; $+0.24$\,s; $p = 0.014$, 0.058 after Holm & FAIL \\
-Twin beats a baseline that models practice & cross-val. & 8 of 12; $+0.42$\,s; $p = 0.009$, 0.045 after Holm & PASS \\
-Cognitive latencies improve the model & cross-val. & 8 of 12; $+0.004$\,s; $p = 0.46$ & FAIL \\
-Twin beats the analogues' own actions & cross-val. & 8 of 12; $+0.12$\,s; $p = 0.06$, 0.18 after Holm & FAIL \\
-Twin beats the event baseline & cross-val. & 9 of 12; $+0.15$\,s; $p = 0.12$, 0.25 after Holm & FAIL \\
-\multicolumn{4}{@{}l}{\emph{The model's forecast given to the learned baseline; 20\,s; Holm over two scores}} \\
-Improves it, actions within the window & cross-val. & 10 of 12; $+0.14$\,s; $p = 0.017$, 0.034 after Holm & PASS \\
-Improves it, late actions counted & cross-val. & 8 of 12; $+0.05$\,s; $p = 0.056$ & FAIL \\
-\midrule
-\multicolumn{4}{@{}l}{\emph{Flagging a missing action}} \\
-80\,\% intervals contain the action (70 to 90\,\%) & first run & 70.4\,\%; 63.9\,\% for actions 10 to 20\,s ahead & PASS \\
-\quad same & corrected & 70\,\% of 983 actions & PASS \\
-At most 0.75 false alerts per flight & first run & 0.06; 0.09 after correction & PASS \\
-Omitted action flagged within 10\,s (80\,\%) & first run & 44.1\,\% & FAIL \\
-\quad same, all twelve pilots & cross-val. & 63\,\% at 0.18 false alerts per flight; 59\,\% at 0.06 without personalisation & FAIL \\
+Matched reference actions & 1,680 / 1,686 & 1,686 / 1,686 \\
+Additional recognitions & 4 / 1,684 & 1 / 1,687 \\
+Median temporal difference (s) & 0.21 & 0.08 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{A pilot that learns, tested on pilots it never saw}
+\paragraph{Where agreement changed.}
+All six missed entries in the earlier implementation involved braking as pilots stopped after an engine failure. The observer could stop sampling while it switched to the procedure for stopping the aircraft. In the revised implementation, sampling continues through that switch. The revised counts were 947 of 947 entries in routine take-offs, 489 of 489 in take-offs that ended on the runway, and 250 of 250 in take-offs that continued after a failure. The additional brake entry occurred in the group that stopped on the runway.
 
-The model learned. In development, a single modelled pilot, learning by production compilation alone, reproduced the shape of the human
-learning curve: the time from liftoff to gear up fell from 6.7\,s on its first flight to 3.8\,s on its second, once its compiled rules
-were reloaded, and then stayed near 3.6\,s; the pilots go from 15.1 to 5.7 and then 3.3\,s. The frozen test, run on six modelled pilots
-of ten flights each against the six held-out pilots, did not confirm it. On the first flight the agent was close to the pilots, 16.1\,s
-against 15.1\,s, but it then stopped improving: 11.6\,s on flights 2 to 7 and 11.5\,s on flights 8 to 10, where the pilots reached 6.1
-and 3.1\,s. The pre-registered test of this delay fails. The frozen configuration differed from the development one: it also simulated
-omissions, with a raised retrieval threshold, and kept the gear rule enabled although it no longer applied. Which of these differences
-caused the plateau is not established; with one modelled pilot in development, whose step after the first flight came without fewer task
-recalls, the earlier success may also have been chance. A
-calibration of the learning parameters on the calibration pilots had not predicted the validation pilots better than a constant either.
-The order of the procedure held: the agent reduced thrust before the first flap retraction in all 57 flights where both occurred, as
-the pilots did in 34 of 35, and its rotation speed and peak pitch fell within the pilots' interquartile range. Its thrust reduction, on
-the other hand, came earlier and lower than the pilots', at 1,581 against 1,700\,ft, a failed secondary criterion. Omissions were too
-rare on a nominal take-off to decide anything with six pilots on each side.
+The timestamp is assigned to the start of the movement once the observer has enough evidence to retain it. For instance, a pilot can advance the engine levers during a check before advancing them again for take-off. The observer keeps both candidates until it can determine which advance belongs to the take-off. The difference from the offline timestamp describes the final position of the label in the trace. Measuring how soon a label becomes available to an instructor would require timing its delivery separately.
 
-\subsection{The mirror follows the pilots}
-\label{sec:mirror-results}
+\section{Discussion and Future Research}
+The observer translates low-level traces into task-labelled events with explicit completion conditions. This offers an inspectable representation for reviewing a flight: an instructor can inspect the state that justified each label. The replay results support agreement with the offline extraction across the recorded scenarios.
 
-We replayed all 211 take-offs into the live mirror, as if each were flown in front of it, and compared what it recognised with an
-independent offline reading of the same flights. On its first run, the mirror recognised 1,680 of the 1,686 actions found offline, with
-a median lag of 0.21\,s. After one correction of how it holds an action, it recognised all 1,686, with a median lag of 0.08\,s (at most
-1.85\,s), and reported a single action the offline reading did not see, a brake application during a rejected take-off, out of 1,687.
-Earlier, reading the nominal take-offs offline, the mirror had found that in 101 of 103 of them the pilots raised the gear before reducing thrust, the reverse of our written
-procedure; we corrected the procedure before the frozen test. A mirror that reads flights against the written procedure also checks the
-procedure against the flights.
+Independent instructor annotation is the next validation step. Two instructors should label a prespecified sample without seeing observer outputs, reconcile disagreements, and distinguish valid alternative techniques from procedural errors. Evaluation should report recognition precision, recall and timestamp differences by action, scenario and participant, including the uncertainty associated with a small participant sample.
 
-\subsection{Predicting the next action}
+A subsequent instructor study will test whether task-labelled traces improve review accuracy or reduce review time relative to ordinary simulator recordings. Its outcomes will measure the effect of task labels on review.
 
-When the mirror's model reaches a task, the pilot's own offset predicts the action better than the generic model for all twelve pilots,
-with a median error of 1.16\,s against 3.76\,s over 765 actions; against the other pilots' offset it won only once $K$ was set on the
-calibration pilots (Table~\ref{tab:criteria}). The look-ahead, first judged blind on the held-out pilots, was closer than the reference
-$B$ for five of six pilots (1.64 against 2.24\,s at 10\,s, 1.85 against 2.57\,s at 20\,s), but predicted fewer of their actions (0.88
-against 0.94 at 10\,s), did no better after a failure assumed in advance, and it was too slow for live use; only the last defect was
-corrected. The version evaluated next blends the model with $B$, feeds it the estimated cognitive state, and corrects the time base.
-
-\subsection{The twin against the pilot's own record and against data}
-\label{sec:own}
-
-Table~\ref{tab:predictors} compares the twin in service with predictors of three kinds. Two use the pilot's record: the pilot's own
-median delay since time zero over earlier flights, and a practice-aware baseline, a hierarchical model of the log delay from the event
-baseline's anchors with a slope on the number of flights already flown and a shrunk pilot effect~\cite{van_der_linden_hierarchical_2007}.
-Two also follow the flight: the \emph{event baseline} personalises the delay since an event already seen (liftoff, the failure, or an
-earlier action), choosing the anchor whose delays vary least among the other pilots; the \emph{analogue baseline} takes the median time
-at which the five pilots in the most similar state, those whose trajectory the twin flies against, performed the action, plus the
-pilot's offset. The \emph{learned baseline}, a gradient-boosted regression~\cite{friedman_gradient_2001} with settings fixed in advance,
-is given what the twin knows at the time of the prediction, except the procedure model itself: the task, the procedure, the aircraft's
-state, the time since liftoff, the failure and the last action, the analogues' delay, the pilot's earlier delays, the flight's rank and
-the pilot's level. Finally, the twin was run again with ACT-R's cognitive latencies removed: retrieval, visual attention, imaginal and
-motor-initiation times set to zero, and a production cycle ten times shorter. What remains is the procedure, its constraints waited for
-on the extrapolated trajectory and re-checked at the model's scanning interval, the durations of the gestures, and the pilot's offset:
-close to a procedure automaton, though not exactly one.
-
-\begin{table}[!t]
-\caption{Median error of each predictor, in seconds, on all 1,262 and 2,042 actions that came within the window, every prediction
-brought inside it (twelve pilots, each held out). Right: the per-pilot difference from the twin at 20\,s, mean and number of pilots for
-whom the twin was closer.}
-\label{tab:predictors}
-\centering\small
-\begin{tabular}{@{}lrr@{\qquad}l@{}}
-\toprule
-Predictor & 10\,s & 20\,s & twin closer, 20\,s \\
-\midrule
-\textbf{Twin in service} & \textbf{1.36} & \textbf{1.53} & \\
-Twin without cognitive latencies & 1.40 & 1.53 & $+0.00$\,s, 8 of 12 \\
-Model alone (no blend) & 1.43 & 1.61 & \\
-Model alone without cognitive latencies & 1.48 & 1.64 & \\
-Analogue baseline & 1.36 & 1.65 & $+0.12$\,s, 8 of 12 \\
-Event baseline & 1.37 & 1.76 & $+0.15$\,s, 9 of 12 \\
-Learned baseline & 1.45 & 1.82 & $+0.24$\,s, 9 of 12 \\
-Learned baseline with the model's forecast & 1.31 & 1.61 & $+0.10$\,s, 7 of 12 \\
-Twin deferring on pilot-paced actions (exploratory) & 1.12 & 1.33 & $-0.18$\,s, 2 of 12 \\
-Practice-aware baseline & 1.54 & 2.04 & $+0.42$\,s, 8 of 12 \\
-Pilot's own record & 1.60 & 2.29 & $+0.73$\,s, 11 of 12 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Our first analysis judged every predictor on the pairs for which the twin predicted within the horizon, and bounded only the twin's
-predictions. A review of our evaluation found that this let the twin choose its test pairs: 124 actions that came within twenty seconds
-were left out because the twin expected them later or not at all. Judged again, as declared in advance, on all those actions with every
-prediction bounded, the twin's advantage over the event baseline shrank from 0.32 to 0.23\,s in pooled error, and from 9 of 12 pilots
-with an interval excluding zero to 9 of 12 with a mean per-pilot gain of 0.15\,s that the permutation test does not distinguish from
-chance ($p = 0.12$).
-
-On these actions, of the predictors declared first, the twin had the lowest pooled error at both horizons, tied with its latency-free
-copy (Table~\ref{tab:predictors}).
-It beat the pilot's own record for 11 of 12 pilots at 20\,s, by 0.73\,s on average (95\,\% interval 0.37 to 1.09; $p = 0.001$), and for
-all six validation pilots. Of the five comparisons we had declared, only the one against the practice-aware baseline survives Holm's
-correction ($p = 0.045$), and that baseline did worse than the event baseline it builds on, so beating it says little. The learned
-baseline came closest to being beaten (9 of 12 pilots, $+0.24$\,s, $p = 0.014$, 0.058 after correction), the analogue and event
-baselines less so; at 10\,s no difference was established. A mixed model of the log error with pilot and flight effects tells the same
-story: the learned baseline's error is 9\,\% above the twin's (2 to 16\,\%), the event baseline's 6\,\% above ($-0.2$ to 13.5\,\%), and
-the analogue baseline's the same as the twin's. Leaving out the 15 flights on which the simulator ran slowest changes none of these
-conclusions.
-
-The ranking depends on the scoring rule. Two analyses requested in a second review round, which the reviewer had computed first, make
-this plain. Trained only on actions that came within twenty seconds, as the twin's offsets are, the learned baseline ties the twin at
-20\,s (1.58 against 1.53\,s; the twin closer for 5 of 12 pilots) and beats it at 10\,s (1.32 against 1.36\,s). And when every pending
-action counts, those that came later being scored at the window's edge, the learned baseline has the lowest mean error at 20\,s
-(1.08\,s), ahead of the event baseline (1.19\,s) and the twin (1.24\,s), which still beats the pilot's own record (1.45\,s, 10 of 12):
-the twin tends to expect actions earlier than they come.
-
-Does the model's forecast then carry anything a learned predictor lacks? As declared in advance, we gave the learned baseline one more
-input, the model's raw forecast: the instant the ACT-R copy is ready, without any learned offset. It improved for 10 of 12 pilots, from
-1.82 to 1.61\,s at 20\,s (per pilot $+0.14$\,s, $p = 0.017$, 0.034 after correction over the two scores); with late actions counted the
-gain was smaller and not established ($p = 0.056$), but the combination then had the lowest mean error of all (1.03\,s). The procedure
-played ahead thus carries information the data alone do not. Last, a twin that defers to the event baseline for actions without a
-constraint on the aircraft's state, a rule taken from the ontology but suggested by Table~\ref{tab:tasks}, had the lowest error on the
-actions within the window (1.33\,s), closer than the twin for 10 of 12 pilots and than the event baseline for 11; with late actions
-counted it tied the event baseline. We report it as a hypothesis for the prospective study, not as a result.
-
-The comparison with the twin stripped of its cognitive latencies is the most informative. It predicted exactly as well (1.533 against
-1.532\,s); for the model alone, the per-pilot difference was $+0.004$\,s ($-0.09$ to 0.10). Removing the latencies made the model ready
-earlier in 93\,\% of its predictions, by 1.1\,s in median, and the pilot's offset, learned on the residuals of each version, absorbed the
-change. Per action the effect has both signs: for the model alone, the latencies helped for gear up, most after an engine failure (1.32
-against 1.91\,s), and for the brakes of a rejected take-off (1.86 against 2.15\,s), and hurt for thrust reduction and the last flap
-retraction. Overall, ACT-R's retrieval and production timing adds nothing measurable once the pilot's offset is learned.
-
-Where the twin helps is clearer (Table~\ref{tab:tasks}). It is best for actions that follow the aircraft's state closely: gear up on a
-positive climb, after a normal take-off and after an engine failure, thrust reduction at a height, and the last flap retraction at a
-speed. It loses to the event baseline where the pilot sets the pace: brake release, take-off thrust and the brakes of a rejected take-off,
-and the first flap retraction, whose speed is reached well before most pilots act. For actions predicted 10 to 20\,s before they came,
-one pair per action, the twin's error was 1.90\,s against 2.84\,s for the event baseline (9 of 12 pilots, $p = 0.014$, outside the
-declared family). By level of experience, the twin beat the event baseline for all five novices and both licensed pilots, but for only
-two of the five type-rated pilots, for whom it was 0.18\,s worse on average; against the learned baseline it won for three of the five
-novices. These subgroups are small and were not part of the declared tests. On a pilot's first flight, the twin's error (3.42\,s) was
-close to the event baseline's (3.48\,s); the model alone did better (2.92\,s), as the blend still draws on other pilots' delays.
-
-\begin{table}[t]
-\caption{Median error 20\,s ahead by action (actions with at least 30 pairs), in seconds. \emph{State}: the action has a constraint on
-the aircraft's state; \emph{pilot}: only on the pilot's own levers or none.}
-\label{tab:tasks}
-\centering\small
-\begin{tabular}{@{}llrrrrr@{}}
-\toprule
-Action & Cue & Pairs & Twin & Analogues & Event & Learned \\
-\midrule
-Brake release & pilot & 52 & 0.61 & 0.13 & 0.47 & 0.62 \\
-Take-off thrust & pilot & 343 & 1.78 & 1.18 & 0.87 & 1.25 \\
-Gear up & state & 409 & \textbf{1.28} & 1.67 & 1.69 & 1.63 \\
-Thrust reduction & state & 412 & \textbf{1.11} & 1.21 & 1.58 & 1.21 \\
-Flaps 1 & state & 399 & 3.61 & 4.35 & 3.16 & 4.17 \\
-Flaps 0 & state & 260 & \textbf{1.45} & 2.06 & 3.52 & 2.05 \\
-Gear up, engine failure & state & 72 & \textbf{1.15} & 1.91 & 1.74 & 2.00 \\
-Brakes, rejected take-off & pilot & 61 & 1.70 & 2.81 & 1.53 & 2.39 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Figure~\ref{fig:prediction} shows how each predictor improves as it learns the pilot, and the result pilot by pilot. Personalising the
-twin itself further made it slightly worse in the first analysis (1.55 against 1.48\,s at 20\,s), as its offsets already draw on the
-pilot's record.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{fig_prediction.pdf}
-\caption{(a) Median error 20\,s ahead as a function of the number of the pilot's flights already seen, each pilot held out; number of
-pairs in brackets. (b) Each pilot's median error 20\,s ahead; the twin in colour, validation pilots starred.}
-\label{fig:prediction}
-\end{figure}
-
-\subsection{What in a pilot's timing is personal}
-
-Why does the pilot's own record help for some actions and not others? The intraclass correlation of a delay, the share of its variance
-that lies between pilots rather than within one pilot's flights (one-way random effects~\cite{shrout_fleiss_1979}), answers directly
-(Fig.~\ref{fig:signature}). Because the pilots' levels of experience and the practice they gained over their flights could inflate or
-mask it, we also estimated it on the log delay with level and flight rank as fixed effects. The timing of take-off thrust is personal:
-how long a pilot waits between the 50\,\% thrust stabilisation and take-off thrust (0.69) and between the start of the roll and take-off
-thrust (0.88) is stable from one flight to the next and differs between pilots, as, less certainly, is the delay between gear up and the
-first flap retraction (0.74), whose interval on the raw delays reaches zero. Actions held by the aircraft's state are not personal:
-thrust reduction after liftoff (0.17) waits for a height. Nor is the response to a failure: the delay between the failure and reverse
-thrust (0.12) and between reverse thrust and braking (0.05) varies as much within a pilot as between pilots. Gear up after liftoff lies
-between (0.26), and it shortens strongly with practice: seven pilots, two of them type-rated, took 14 to 67\,s on their first flight and
-2 to 5\,s afterwards, while four others were near 2 to 3\,s from the start. Most of these delays shorten somewhat with practice; what
-sets take-off thrust apart is the large pilot effect that remains. On the log scale without the adjustment the values are nearly the
-same (gear up 0.23, reverse thrust 0.00), so the difference from the raw delays comes from the log scale, which tames the long first
-flights, not from the adjustment.
-
-Three cautions bound the second finding. A low intraclass correlation for a fast, uniform response means that individual differences
-cannot be measured reliably here, with five to seven rejected take-offs per pilot, not that they do not
-exist~\cite{hedge_reliability_2018}. The pilots could expect a failure in half of their take-offs, and unexpected failures produce more
-varied responses than expected ones~\cite{casner_abnormal_2013}. And the delay to take-off thrust partly reflects a technique, whether
-thrust is set before the roll or during it, which a pilot keeps from one flight to the next.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{fig_signature.pdf}
-\caption{Share of each delay's variance due to the pilot (intraclass correlation). Open circles and bars: raw delays, with 95\,\%
-intervals from a bootstrap over pilots; filled diamonds and values: log delays with level and flight rank as fixed effects. Twelve
-pilots for routine actions (in colour), eleven for responses to a failure (in grey).}
-\label{fig:signature}
-\end{figure}
-
-\subsection{Flagging a missing action}
-
-A twin that predicts an action can flag it when it is overdue: an alert is raised once the time read exceeds the latest prediction made
-for the future by more than a margin learned on calibration pilots. To test detection, we removed one key action at a time from what the
-mirror could see. Over the twelve pilots, each judged with what was learned from the others, the rule based on the twin's predictions
-flagged 58.8\,\% of these simulated omissions within 10\,s of the moment the action should have come, at 0.06 false alerts per flight.
-Personalising each pilot's delays gave 59.5, 63.4 and 72.3\,\%, at 0.11, 0.18 and 0.30 false alerts per flight, still short of the
-80\,\% we had set. The split is clean. With personalised delays, omissions of take-off thrust, thrust reduction and reverse thrust were
-flagged in at least 96\,\% of cases, whereas gear up was flagged in 9 of 104 cases and the brakes of a rejected take-off in 8 of 54
-(53 of 54 at the most permissive setting). Omissions are rare, so most alerts would still be false: with 3.5 monitored actions per flight
-and one action in a hundred to one in twenty omitted, between 27 and 65\,\% of the first rule's alerts would be true, and 11 to 38\,\% of
-the personalised rule's at 63\,\% detection~\cite{parasuraman_alarm_1997}. Of that rule's 38 false alerts, 32 came before an action the
-pilot then made late, which an instructor may want to see. An instructor watching from the instructor station can afford that rate; a
-crew in flight could not.
-
-%% ====================================================================================================
-\section{Discussion}
-\label{sec:discussion}
-
-\paragraph{What predicts a pilot's next action.} We expected the cognitive model to carry the twin's advantage. It does not. The same
-procedure played ahead without retrieval, perceptual or production time predicts as well; the analogue baseline, which knows nothing of
-the procedure, comes within a tenth of a second; and a learned predictor does as well or better, depending on how late actions are
-scored. The procedure itself is another matter: given the model's forecast, a learned predictor improves, so the knowledge the agent
-flies with carries information the data alone do not. For actions cued by the aircraft's state, the procedure says which condition the
-action waits for and the extrapolated trajectory says when it will be met, and there the twin predicts better than every baseline.
-Where the pilot sets the pace, as for take-off thrust, a personal delay from the last event does better; the twin that combines the two
-did best of all, and we will register it for the confirmatory study rather than adopt it after seeing these data. ACT-R remains the engine for another reason: the same
-knowledge flies the aircraft, reads the flight and predicts it, and every prediction stays inspectable. The twin can say which task it
-expects, which constraint it waits for and from which action it counts.
-
-\paragraph{Signature and response.} That the timing of take-off thrust is personal and the response to a failure is not has two
-consequences. For training, it separates a tempo that is stable within a pilot, such as when the pilot sets take-off thrust, from delays
-that shorten with practice, such as gear up after liftoff, which track progress; that two type-rated pilots took 14 and 67\,s on their
-first flight suggests that part of this progress is familiarisation with the simulator rather than skill. For monitoring, an alert based
-on expectation can only be reliable for actions whose time is either personal and learned, or tightly cued by an event. Gear up is
-predicted well on average, but its delay has a long tail on early flights, so the margin learned for it is wide and its omission is
-flagged late; the brakes of a rejected take-off are neither personal nor tightly cued. For emergency responses, the right reference is the
-standard procedure and its time allowances, not a personal expectation; the low between-pilot variance we observed is what standardised
-training aims for, seen in a protocol where failures were expected. Anchoring each alert on the event that triggers the action rather
-than on the clock did not transfer from one group of pilots to another; only the brakes, anchored on reverse thrust, were flagged
-reliably, a rule we have frozen for the confirmatory study.
-
-\paragraph{What failed.} Four failures carry a lesson. The learning model's skill stopped improving after its first flight in the frozen
-test, while it had not in development; a match that does not survive freezing is what an evaluation of digital human models should
-catch. The cognitive state we estimate from physiology and behaviour did not improve the predictions: with ACT-R's seed held equal, the
-difference was $+0.012$\,s (95\,\% interval $-0.012$ to $+0.036$). The alerts fell short. And the twin's advantage over the baselines
-that follow the flight, established by our first analysis, did not survive a choice of test pairs in which the twin had no say, nor a
-scoring rule that counts late actions.
-
-\paragraph{Threats to validity.} Twelve pilots give a per-pilot test little power; only the comparison with the pilot's own record is
-strong on its own. The held-out pilots had been seen by the time several corrections were made, and the cross-validated comparisons were
-designed after earlier results on the same pilots, a reuse of held-out data that weakens them as tests~\cite{dwork_reusable_2015}; they
-are exploratory. The twin's own parameters (Table~\ref{tab:parameters}) were set on the calibration pilots and not learned again within
-each fold; on the six validation pilots alone, no difference from the data-driven baselines is established. The time and type of each
-failure come from the recordings, not from the mirror's detection. The mirror was checked against an offline reading that applies the
-same knowledge through a separate program, and, for take-off thrust, rotation and gear up, against an independent extraction; no flight
-was annotated by hand. Omissions were simulated by hiding an action that the pilot did make, and the alerts were not compared with a
-simple rule cued by the aircraft's state. The pilots flew a two-crew aircraft on a fixed-base simulator, could expect failures, and may
-or may not have armed autobrake. Only the learning test involves our agent's own flying, on an A330. Our time-stamped criteria are kept
-in version control that is not public, and the data cannot be released, which limits replication to the protocol and the reported
-statistics.
-
-\paragraph{Next.} The decisive test is prospective: new pilots, each flying twelve take-offs with failures. We have frozen the twin it
-will test and three criteria: that the twin beats each pilot's own record, that it beats the event baseline at 20\,s, and that the timing
-of take-off thrust, but not the response to a failure, is personal. Resampling the per-pilot differences observed here, a permutation
-test of the twin against the event baseline would have 32\,\% power with twelve new pilots and 82\,\% with 48, whereas the learned
-predictor with the model's forecast against the learned baseline, and the combined twin against the event baseline, reach 95\,\% with
-24. Before the first flight we plan to register these two comparisons, the choice of pairs and scoring rules used here, and an
-instructor's annotation of a sample of flights.
-
-%% ====================================================================================================
 \section{Conclusion}
+An explicit procedure model can support read-only recognition of observable actions in simulator recordings. Replay agreement identifies a practical foundation for task-labelled activity analysis. Independent instructor annotation and a study of flight-review decisions will establish its value for cognitive ergonomics.
 
-The same declarative knowledge that lets an ACT-R pilot fly a procedure lets it read a pilot's flight against that procedure and
-anticipate the pilot's next actions. On twelve pilots, each predicted without being learned from, the twin beats the pilot's own record;
-against baselines learned from the data it is close, ahead or behind depending on how late actions are scored, and its cognitive timing
-adds nothing measurable. Yet the procedure it plays ahead improves a learned predictor, and it helps most for actions cued by the
-aircraft's state. The timing of take-off thrust is personal; the response
-to a failure is not. We kept the failures in view: a learning plateau, alerts that miss the actions that matter most, a cognitive state
-that does not help, and an advantage we first overstated. A confirmatory study with new pilots will tell which findings hold.
-
-\subsubsection*{Acknowledgments.} Industrial partners of this research provided the simulator data and the procedure ontology. We used
-an AI assistant (Claude, Anthropic) to write analysis scripts, draft and revise the text, review it from the standpoint of several
-research communities, and find and check references; every number is recomputed from the data by scripts kept with the paper, every
-reference was checked against its publisher's record, and the authors take responsibility for the content.
-
-\subsubsection*{Disclosure of Interests.} The authors have no competing interests to declare that are relevant to the content of this
-article.
-
+\subsubsection*{AI assistance.} AI tools assisted with restructuring and drafting this manuscript and with analysis code in the underlying project. The authors are responsible for verifying all claims and conference-specific disclosure before submission.
 \bibliographystyle{splncs04}
 \bibliography{references}
-
 \end{document}
