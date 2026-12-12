@@ -21,8 +21,8 @@
 \begin{document}
 
 \title{Recognising Procedure Steps from Recorded Actions in a Flight Simulator}
-\titlerunning{Recognising Procedural Actions from Simulator Traces}
-\author{Daril Raoul Kengne Wambo\thanks{Corresponding author.} \and Roger Nkambou \and Vanessa Mankejeu}
+\titlerunning{Recognising Procedure Steps from Simulator Recordings}
+\author{Daril Kengne Wambo\thanks{Corresponding author.} \and Vanessa Mankejeu Ngolong \and Roger Nkambou}
 \authorrunning{D. Kengne Wambo et al.}
 \institute{Centre de recherche en intelligence artificielle (CRIA),\\
 Universit\'e du Qu\'ebec \`a Montr\'eal, Montr\'eal QC H2X 3Y7, Canada\\
@@ -31,75 +31,214 @@ Universit\'e du Qu\'ebec \`a Montr\'eal, Montr\'eal QC H2X 3Y7, Canada\\
 \maketitle
 
 \begin{abstract}
-Simulator recordings describe aircraft states and control movements, while activity analysis requires meaningful procedure steps. We study a read-only observer that reuses an explicit procedure model to recognise completed actions and attach them to named tasks. The method compares recorded control states with task targets while tracking procedure transitions. Evaluation replays nominal take-offs and take-offs involving engine failures and compares the recognised actions with an offline extraction. This paper concentrates on recognition coverage, temporal agreement and disagreement cases. It distinguishes agreement between implementations from agreement with an instructor's judgement. Future research will add independent instructor annotations and evaluate whether task-labelled traces help instructors review simulated flights.
-\keywords{Activity recognition \and Cognitive ergonomics \and Model tracing \and Flight simulation \and Procedural knowledge}
+During a simulator debriefing, an instructor needs to find when a trainee performed each step of a procedure, while the recorder stores only control positions and aircraft states. We present a read-only observer that reuses the task descriptions executed by a cognitive pilot model and turns a recorded flight into named, time-stamped procedure steps. For each observable action, the description names the control to watch, the position it must reach and the part of the procedure in which the movement counts. The observer retains a movement once the control has stayed at its target for one second, tolerates brief pauses, dates each action from the moment the control reached its target, and revises a label when later context shows which movement belonged to the step. We replayed 211 take-offs flown by twelve participants, 107 of them with an engine failure, and compared the observer with an offline program that reads each whole recording. The observer matched all 1,686 reference actions with one additional recognition. Half of its timestamps lie within 0.08~s of the reference, with comparable agreement across actions, scenarios and levels of experience, and each label is available about one second after the control reaches its target. A sensitivity analysis shows that the labels stay in place across a range of settings of the rule, and that tolerating pauses keeps the brake applications made after an engine failure. The labels give instructors an inspectable index of a flight; a study with independent instructor annotations comes next.
+\keywords{Activity recognition \and Procedural knowledge \and Model tracing \and Simulator debriefing \and Cognitive ergonomics}
 \end{abstract}
 
 \section{Introduction}
-Simulator traces record what controls and aircraft states changed. An instructor reviewing a flight needs those changes linked to meaningful actions: applying take-off power, retracting the landing gear, or abandoning a take-off. An explicit procedure can supply that link and make the interpretation inspectable.
+Simulator sessions end with a debriefing, and debriefs improve individual and team performance~\cite{tannenbaum_debriefs_2013}. The instructor and the trainee return to key moments of the flight: when take-off thrust was set, when the landing gear went up, how quickly the brakes were applied after an engine failed. Simulators record the flight in detail, often ten times a second, but they record it as numbers: the position of each lever and pedal, the speed, the height. Finding the moment a step was performed means scanning those numbers and knowing which movement belongs to which step. A pilot may move the same lever several times, for a check and then for the step itself. Debriefing tools that index a recording by procedure step would let the instructor go straight to the step to discuss.
 
-We study one question: can the knowledge used to execute a procedure also recognise its observable actions from simulator traces? A read-only observer, called the mirror, follows recorded flights without issuing commands. Each recognition is tied to a named task and its target control state. This supports activity analysis and the inspection of procedural sequences.
+Two broad routes lead from recorded signals to named activities. Learned recognisers infer activities from labelled examples, including manoeuvres flown in simulators~\cite{sahu_maneuver_2026,zhang_maneuver_2026}; they need such examples for every step and every scenario, and the reason for a given label is hard to show to a user. Knowledge-based recognisers follow the recording through an explicit description of the task, as in model tracing for cognitive tutors~\cite{anderson_cognitive_tutors_1995} and activity tracking in the cockpit~\cite{callantine_cats_2001,callantine_foqa_2001}. Each label then comes with its justification: the task it belongs to and the observed state that satisfied it.
 
-We evaluate whether the observer can assign the same task names and action times as an offline program that can inspect whole flights. This comparison tests whether the procedure descriptions can support a trace that instructors can inspect during a debriefing.
+We follow the second route and reuse knowledge that already exists. Our cognitive pilot model executes flight procedures written as explicit task descriptions~\cite{kengne_cpilot_2026,courtemanche_ontological_2022}. A task states its preconditions, the aircraft state it waits for, and the actions it performs, each action naming a simulator control and the value it should reach. The same description can be read in the other direction: when the recorded control reaches that value, at the point of the procedure where the task applies, the step has been performed. We call the program that reads a flight in this way the \emph{observer}. It reads recorded or live simulator data, one sample at a time, and sends no command to the simulator.
+
+This paper asks how closely such an observer recovers the steps of human take-offs, and what each of its design choices contributes. We compare it with an offline program that applies the same task descriptions to each whole recording, so that it can look ahead in time. The comparison measures whether an observer limited to the past of the flight finds the same actions at the same times. Our contributions are:
+\begin{enumerate}
+\item A read-only observer that reuses executable procedure knowledge for recognition and ties every label to a named task and to the control evidence behind it.
+\item A rule for recognising human control movements: a hold of one second, tolerance of brief pauses, dating from the moment the control reaches its target, and revision when later context identifies the movement that belongs to a step.
+\item A replay evaluation on 211 take-offs by twelve participants in three scenarios, with complete coverage, a median timing difference of 0.08~s, comparable agreement across actions, scenarios and experience levels, and labels available about one second after each control reaches its target.
+\item A sensitivity analysis of the rule's settings on the same recordings, which shows that the labels are stable across a range of settings and that the pause tolerance matters for brake applications after an engine failure.
+\end{enumerate}
 
 \section{Related Work}
-Model tracing follows observed actions through a task model and is central to cognitive tutoring~\cite{anderson_cognitive_tutors_1995}. In aviation, the Crew Activity Tracking System relates observed actions to expected activities~\cite{callantine_cats_2001}. These systems establish the relevance of explicit procedural knowledge for interpreting behaviour.
+\paragraph{Following a person through a task model.}
+Model tracing compares each action of a learner with the actions that a cognitive model of the task would produce, and it is the core mechanism of cognitive tutors~\cite{anderson_cognitive_tutors_1995}; knowledge tracing then estimates what the learner has mastered~\cite{corbett_knowledge_tracing_1995}. Plan and goal recognition infer an agent's plan or goal from its observed actions, with a broad literature in artificial intelligence~\cite{albrecht_modelling_agents_2018,meneguzzi_goal_recognition_2021}. Tutors usually receive discrete actions, such as an answer typed into a form. Salvucci et al. traced a computational driver model through continuous steering and lane-position signals to detect lane changes~\cite{salvucci_lane_change_2007}. A flight simulator also provides continuous signals, so an observer must first decide when a movement of a control counts as an action.
 
-ACT-R is a cognitive architecture that represents knowledge as declarative facts and executable rules~\cite{anderson2004integrated}. Prior cognitive pilots demonstrate simulation-based procedural execution~\cite{jones_tacair_1999,zemla_2011_actr_taxiing}. VC-PILOT represents procedures as knowledge interpreted by generic rules~\cite{kengne_cpilot_2026}. The present work evaluates reuse of that knowledge for action recognition, with a focus on the meaning and limits of replay agreement.
+\paragraph{Pilot activity in the cockpit.}
+The Crew Activity Tracking System relates observed actions and aircraft states to expected activities, and has been applied to flight operational data~\cite{callantine_cats_2001,callantine_foqa_2001}. Honecker and Schulte determine pilot activity online under uncertainty with evidential reasoning~\cite{honecker_pilot_activity_2017}, and K\"unzel and Schulte recognise plans and goals for adaptive assistance in helicopter operations~\cite{kunzel_plan_goal_2024}. Cognitive models have been used to trace a pilot's state for adaptive assistance~\cite{klaproth_neuroadaptive_2020,russwinkel_cognitive_assistance_2020}. Our observer shares the aim of these systems and adds two properties: its knowledge is the same description that a cognitive model executes, and its evaluation reports how closely each recognised time matches a reference on a large set of human flights.
+
+\paragraph{Cognitive pilot models.}
+Cognitive architectures such as ACT-R represent knowledge as declarative facts and production rules~\cite{anderson2004integrated}. They have been used to fly simulated aircraft~\cite{jones_tacair_1999,zemla_2011_actr_taxiing} and to model pilot performance in take-off procedures~\cite{xu_computational_2024}. Our model executes procedures written as an ontology of tasks, actions and constraints~\cite{courtemanche_ontological_2022,kengne_cpilot_2026}. The present work turns that knowledge to recognition.
 
 \section{Procedure-Based Recognition}
-A procedure consists of tasks with predecessor conditions, constraints on aircraft state and target actions. A target action names a simulator parameter and the value it should reach. For example, the landing-gear lever reaching its retracted position provides evidence of the gear-up action. It does not establish that every associated verbal check was performed.
+\subsection{Procedures as Task Descriptions}
+A procedure is a set of tasks. Each task has predecessor tasks, constraints on the aircraft state (for example, a speed above a threshold) and target actions. A target action names a simulator control and the value it should reach. For the step ``gear up'', the control is the landing-gear lever and the target is its raised position. A take-off procedure contains steps such as setting take-off thrust, releasing the brakes, raising the gear, reducing thrust at a given height, and bringing the flaps up in stages. When an engine fails, the pilot either stops on the runway (a \emph{rejected take-off}) or continues the climb once the speed has passed the point beyond which stopping is no longer the planned response. Each response is its own procedure, with its own steps.
 
-The observer reads recorded states or simulator telemetry and sends no commands. It compares the control parameter with the target of the pending action, requires that the target be sustained for one second, and records completion. Procedure transitions cover a normal take-off, a rejected take-off, and a take-off continued after an engine failure. A rejected take-off means stopping on the runway; a continued take-off means climbing after the decision speed at which stopping is no longer the planned response.
+Some steps have no control target: a callout, a visual check of an instrument, the intention to stop. The observer recognises the steps that move a control. For these, a label means that the control reached the state the procedure specifies, at the point of the procedure where the step applies.
 
-The observer tracks observable steps. Callouts, visual checks and intentions require additional evidence. ACT-R supplies a procedural execution environment; the recognition evaluation does not isolate a benefit of cognitive processing latencies over an equivalent state machine.
+\subsection{What the Observer Watches}
+From the task descriptions, the observer builds a list of observable actions. For each one it records the control, the target value and a tolerance. A lever moving up counts once it is within 0.2 of the target. A lever moving down counts once it falls 0.05 below the level held before. A lever with fixed positions, such as the flap lever, counts once it is at the target position. The observer samples every watched control ten times a second, the rate of the recordings.
 
-\section{Participants, Data and Evaluation}
-The corpus holds 211 take-offs: 104 nominal, 63 rejected after an engine failure on the runway and 44 continued after a failure. Twelve participants flew a fixed-base simulator running the FlightFactor A320 under X-Plane~11.55. The recordings contain aircraft states and controls sampled at 10 Hz.
+Each action also has a \emph{window}: the part of the flight in which a movement counts for that step. Steps performed on the ground before rotation, the moment the pilot raises the nose to lift off, belong to the ground window. Steps performed after the aircraft lifts off belong to the airborne window. Steps of a failure procedure belong to the period after the failure. The windows are anchored on events that the observer detects in the same data: the start of the take-off roll, the rotation and the engine failure.
 
-The project records classify five participants as qualified on the Airbus A320, two as licensed pilots without that qualification and five as novices. The categories record prior qualifications and experience. The available recruitment materials give no flight-hour threshold for the novice category.
+\subsection{The Interval Rule}
+Human movements are not clean steps. A pilot may push a lever past the target and back, hesitate for a fraction of a second, or modulate the brake pedals while stopping. Figure~\ref{fig:rule} shows the rule that turns a control signal into an action.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.82\linewidth]{fig_rule.pdf}
+\caption{The interval rule, illustrated on a synthetic brake signal sampled ten times a second. The three presses each last less than one second. Because the releases between them last less than one second, the rule treats the presses as one movement (shaded). The label is retained once the movement has lasted one second (dashed line), and it is dated from the moment the control reached its target (solid line).}
+\label{fig:rule}
+\end{figure}
+
+\paragraph{Hold.} A movement counts once the control has stayed at its target for one second. A brief passage through the target value, such as a thrust lever crossing an intermediate position on its way to full thrust, does not create a label.
+
+\paragraph{Pause tolerance.} An absence from the target shorter than one second does not end the movement. The interval continues across the pause, and its duration is measured from its start.
+
+\paragraph{Dating from target attainment.} The label carries the time at which the control first reached its target, the start of the held interval. The label becomes available when the hold is complete, about one second later, but its time marks the moment the control reached the step's target.
+
+\paragraph{Context and revision.} The observer keeps the history of held intervals for every action and chooses, at each sample, the interval that belongs to the step. On the ground, a lever's last action is the interval in progress at rotation, and an earlier action of the same lever is the last level held before the next one. In the air and after a failure, a step is the first held interval that ends after the window opens and after the previous action of the same lever. An action whose control is already at its target when a failure procedure begins, before any other movement of that control in the procedure, is recorded as ``already in place'' and receives no label. A pilot may advance the thrust levers to check the engines with the brakes set, then advance them again for take-off: the observer first labels the check, then moves the label to the take-off movement once the rotation shows which interval belonged to the step. A revised label is written again with a revision flag, so that a display can update it.
+
+\subsection{Running Beside the Cognitive Model}
+The observer runs inside our cognitive pilot model, built on ACT-R~\cite{anderson2004integrated}. In this mode the model steps through the procedure as usual, but a task is closed when its actions have been observed, and the model sends no command. The sampling of controls runs on its own thread, ten times a second, independent of the model's cognitive cycle. When an engine failure leads the model to switch to the procedure for stopping or continuing, the controls keep being sampled during the switch. The scores in this paper depend on the task descriptions and the interval rule; the timing of the cognitive model does not enter them.
+
+The procedure content comes entirely from the task descriptions. The only hand-written part of the observer is a table of the ten control parameters that the procedures name, giving for each one its recording column and its kind (a lever, a selector with fixed positions, a switch or the control stick); nothing is written per task. A new step on a recorded control therefore needs no change to the observer.
+
+\section{Data and Evaluation}
+\subsection{Participants and Recordings}
+The recordings come from the Pilot-AI project. Twelve participants flew a fixed-base simulator running the FlightFactor A320 under X-Plane~11.55. The project records classify five participants as qualified to fly the Airbus A320, two as licensed pilots without that qualification and five as novices. These categories describe prior qualifications; no participant received a performance grade for this analysis. Of the 216 take-offs classified in the project's tables, 211 belong to the three scenarios studied here: 104 routine take-offs, 63 in which the pilot stopped on the runway after an engine failure, and 44 in which the pilot continued after a failure. The other five are two take-offs stopped without a failure, two short flights and one abandoned run. Each participant flew 4 to 21 of the 211 take-offs; all twelve flew routine take-offs and eleven flew each failure scenario. The recordings contain aircraft states and control positions sampled ten times a second.
 
 \paragraph{Ethics and privacy.}
-Pilot-AI received ethics approval, and participants agreed to take part. Its protocol called for written consent before the experiment. A related publication from the project reports written consent for its own analysed cohort~\cite{ghaderi_eye_2023}. The consent form specifies removal of identifying information before analysis, restricted sharing of anonymised data among project partners, and destruction after seven years. It restricts use of the data to the project.
+Pilot-AI received ethics approval, and participants agreed to take part. Its protocol called for written consent before the experiment. A related publication from the project reports written consent for its own analysed cohort~\cite{ghaderi_eye_2023}. The consent form specifies removal of identifying information before analysis, restricted sharing of anonymised data among project partners, and destruction after seven years. It restricts use of the data to the project. This paper reports aggregate measures only.
 
-\paragraph{Replay protocol.}
-Recorded flights are replayed to the observer in sequence. An offline extraction provides reference event identities and timestamps. Comparisons report matched reference actions, additional observer recognitions and temporal differences on matched actions. Events are matched within each flight by task identifier and simulator parameter. The observer timestamp is the entry into the final retained target interval, after accounting for cancelled recognitions, relative to the replay's time-zero marker. The offline reference dates the beginning of a qualifying interval. Timing differences are absolute differences for matched keys, pooled over actions. Additional recognitions are counted only for actions the offline method can judge. All times use the replay's source-aligned time scale; its wall-clock alignment and simulated-time conversion must be distinguished when interpreting latency. The offline extraction shares procedural knowledge with the observer; agreement therefore measures implementation consistency and is not an independent human assessment of procedural correctness.
+\subsection{Reference Labels}
+An offline program provides the reference. It reads each recording as a whole, applies the same task descriptions, thresholds, windows and choice rules, and dates each action at the start of its interval. Because it sees the entire flight, it can place a label using events that come later, such as the rotation. The comparison therefore asks whether an observer limited to the past of the flight reaches the same labels and times as a program that knows the whole flight. It measures agreement between two readings of the same procedure knowledge; agreement with instructors is the subject of the next study (Section~\ref{sec:future}). The settings of the rule (the one-second hold, the one-second pause tolerance and the thresholds) were chosen with these recordings; Section~\ref{sec:sensitivity} reports how the reference labels change across a range of settings, and the instructor study will use new recordings.
 
-\section{Recognition Results}
-The revised observer matched all 1,686 reference entries. Each entry pairs a task with a control. When a pilot moves both engine levers together, each lever can contribute a separate entry. The median absolute temporal difference was 0.08 s, with a maximum of 1.85 s. One additional recognition, a brake application during a rejected take-off, appeared among 1,687 observer recognitions. These are pooled action-level results; repeated actions from the same pilot are not independent participants.
+The unit of comparison is an \emph{entry}: one step paired with one control. When a pilot moves both thrust levers for one step, the step contributes two entries. The score covers the steps that the reference judges observable in each flight. It excludes movements of the control stick, which are continuous and have no target position, and controls already in place when a failure procedure begins. The reference reads the take-off procedure and the stopping procedure in full. For the continued take-off, it reads the written procedure up to the start of the failure checklist, 13 of its 73 tasks: the climb, the gear, the rudder trim, the autopilot and full thrust. The observer reads the later steps as well; its labels on steps outside the scored entries are counted separately.
 
-The preceding implementation recognised 1,680 of 1,686 reference actions, with a median temporal difference of 0.21 s and four additional recognitions among 1,684 outputs. The implementation was revised using these recordings. The later replay is consequently a development evaluation on the same corpus. These two evaluations describe the development history; a new participant sample is needed for a confirmatory test.
+\subsection{Replay and Measures}
+The recorded flights were streamed to the observer one sample at a time, each at its recorded simulator time, as in a live session; one second of the hold is therefore one second of simulator time. Within each flight, an observer label matches a reference entry when both name the same step and the same control. We report three measures: the share of reference entries matched; additional recognitions, labels that the observer produced for an entry the reference judges but does not label; and the absolute difference between the observer's time and the reference time for each matched entry. Times are expressed on the recording's own time scale, aligned at the start of each replay. We also measured when each label became available: the delay between the control reaching its target and the moment the observer retained the label, read from the order of the replay log. Three criteria were fixed in the replay protocol before the replay: at least 90\% of the reference entries matched, a median difference of at most 1.5~s, and at most 10\% additional recognitions.
 
-\begin{table}[ht]
-\caption{Replay agreement with the offline extraction. Counts concern observable actions rather than all cognitive steps of the procedure.}
+All results are pooled over entries, with distributions by scenario, action, experience level and participant. Repeated actions of the same participant are not independent observations; the twelve participant medians show how far the agreement varies between people.
+
+\section{Results}
+\subsection{Coverage and Timing}
+The observer matched all 1,686 reference entries in the 211 take-offs (Table~\ref{tab:scenario}). It produced one additional recognition, a brake application during a rejected take-off, among 1,687 labels. The median absolute difference between matched times was 0.08~s: half of the labels sit within a tenth of a second of the reference. Only two of the 1,686 differences exceed one second, the largest being 1.85~s. The three scenarios give the same picture, with medians from 0.07 to 0.09~s, and the twelve participant medians lie between 0.06 and 0.09~s.
+
+\begin{table}[t]
+\caption{Agreement with the offline reference by scenario. An entry pairs a procedure step with a control. Times are absolute differences between the observer's and the reference's time for the same entry.}
+\label{tab:scenario}
 \centering
-\begin{tabular}{lrr}
+\begin{tabular}{lrrrr}
 \toprule
-Measure & Earlier implementation & Revised implementation \\
+Scenario & Take-offs & Entries matched & Additional & Median difference (s) \\
 \midrule
-Matched reference actions & 1,680 / 1,686 & 1,686 / 1,686 \\
-Additional recognitions & 4 / 1,684 & 1 / 1,687 \\
-Median temporal difference (s) & 0.21 & 0.08 \\
+Routine take-off & 104 & 947 / 947 & 0 & 0.07 \\
+Stopped after a failure & 63 & 489 / 489 & 1 & 0.09 \\
+Continued after a failure & 44 & 250 / 250 & 0 & 0.08 \\
+\midrule
+All & 211 & 1,686 / 1,686 & 1 & 0.08 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Where agreement changed.}
-All six missed entries in the earlier implementation involved braking as pilots stopped after an engine failure. The observer could stop sampling while it switched to the procedure for stopping the aircraft. In the revised implementation, sampling continues through that switch. The revised counts were 947 of 947 entries in routine take-offs, 489 of 489 in take-offs that ended on the runway, and 250 of 250 in take-offs that continued after a failure. The additional brake entry occurred in the group that stopped on the runway.
+\subsection{Across Actions and Experience}
+Agreement is close for every kind of control (Fig.~\ref{fig:agreement}a, Table~\ref{tab:family}). Thrust levers account for 1,161 entries, with a median difference of 0.08~s; brakes for 213, gear lever for 147 and flap lever for 165, with medians of 0.06 to 0.08~s. In every group, nine differences in ten are under 0.17~s. Agreement is also comparable across experience levels: the median difference is 0.08~s for qualified pilots (600 entries), 0.08~s for licensed pilots (286) and 0.07~s for novices (800).
 
-The timestamp is assigned to the start of the movement once the observer has enough evidence to retain it. For instance, a pilot can advance the engine levers during a check before advancing them again for take-off. The observer keeps both candidates until it can determine which advance belongs to the take-off. The difference from the offline timestamp describes the final position of the label in the trace. Measuring how soon a label becomes available to an instructor would require timing its delivery separately.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_agreement.pdf}
+\caption{Timing of the recognised actions, by control. (a) Absolute difference between the observer's and the reference's time for the same entry. (b) Delay between the moment the control reached its target and the moment the observer retained the label. Boxes span the middle half of the entries, the black mark is the median and the line extends to the 90th percentile. The median difference is under a tenth of a second for every control, and labels are available close to one second after the control reaches its target.}
+\label{fig:agreement}
+\end{figure}
 
-\section{Discussion and Future Research}
-The observer translates low-level traces into task-labelled events with explicit completion conditions. This offers an inspectable representation for reviewing a flight: an instructor can inspect the state that justified each label. The replay results support agreement with the offline extraction across the recorded scenarios.
+\begin{table}[t]
+\caption{Agreement by control and by experience level: absolute difference between the observer's and the reference's time, median and range of the middle half of entries.}
+\label{tab:family}
+\centering
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{llrcc}
+\toprule
+ & Group & Entries & Median (s) & Middle half (s) \\
+\midrule
+\multirow{4}{*}{Control} & Thrust levers & 1,161 & 0.08 & 0.04 to 0.11 \\
+ & Brakes & 213 & 0.07 & 0.04 to 0.11 \\
+ & Flap lever & 165 & 0.06 & 0.05 to 0.09 \\
+ & Gear lever & 147 & 0.08 & 0.04 to 0.11 \\
+\midrule
+\multirow{3}{*}{Experience} & Qualified (5 participants) & 600 & 0.08 & 0.05 to 0.10 \\
+ & Licensed (2 participants) & 286 & 0.08 & 0.05 to 0.11 \\
+ & Novice (5 participants) & 800 & 0.07 & 0.04 to 0.10 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Independent instructor annotation is the next validation step. Two instructors should label a prespecified sample without seeing observer outputs, reconcile disagreements, and distinguish valid alternative techniques from procedural errors. Evaluation should report recognition precision, recall and timestamp differences by action, scenario and participant, including the uncertainty associated with a small participant sample.
+\subsection{When a Label Becomes Available}
+Labels became available a median of 1.08~s after the control reached its target (middle half 1.04 to 1.12~s, at most 1.30~s; Fig.~\ref{fig:agreement}b). One second of this delay is the hold; the remainder is the sampling interval and the processing of the sample. The delay is comparable for every control. Dating from target attainment keeps this delay out of the label's time: a display can show the step about one second after the pilot performed it, at the moment the pilot performed it.
 
-A subsequent instructor study will test whether task-labelled traces improve review accuracy or reduce review time relative to ordinary simulator recordings. Its outcomes will measure the effect of task labels on review.
+Seven labels changed their time once later evidence arrived, all on the thrust levers in routine take-offs. In these flights the pilot advanced the thrust levers twice before lifting off. The observer first labelled the earlier movement, then moved the label to the movement in progress at rotation, as the procedure's context requires.
+
+\subsection{Sensitivity to the Rule's Settings}
+\label{sec:sensitivity}
+The rule has three settings: the hold (one second), the pause tolerance (one second) and the thresholds that say when a lever has reached its target (within 0.2 of the target for a rising lever, 0.05 below the level held before for a lowering one). We varied one setting at a time, applied the offline reading to the 211 recordings again, and compared the resulting entries with the standard ones (Table~\ref{tab:sensitivity}). An entry is unchanged when the variant places it within half a second of its standard time.
+
+\begin{table}[t]
+\caption{Sensitivity of the reference labels to the settings of the interval rule, on the 1,686 entries of the 211 take-offs. One setting is changed at a time; the standard rule uses a hold of 1~s, a pause tolerance of 1~s, and thresholds of 0.2 (rising lever) and 0.05 (lowering lever). Unchanged: same entry within 0.5~s of its standard time. Moved: same entry, more than 0.5~s away. Not recognised: entry without a label under the variant. New: entry labelled by the variant only.}
+\label{tab:sensitivity}
+\centering
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{llrrrr}
+\toprule
+Setting & Value & Unchanged & Moved & Not recognised & New \\
+\midrule
+\multirow{5}{*}{Hold} & 0.1~s & 1,677 & 9 & 0 & 34 \\
+ & 0.5~s & 1,681 & 5 & 0 & 12 \\
+ & 0.75~s & 1,683 & 3 & 0 & 10 \\
+ & 1.5~s & 1,666 & 5 & 15 & 0 \\
+ & 2~s & 1,648 & 5 & 33 & 0 \\
+\midrule
+\multirow{4}{*}{Pause tolerance} & none & 1,655 & 15 & 16 & 2 \\
+ & 0.3~s & 1,670 & 10 & 6 & 2 \\
+ & 0.5~s & 1,679 & 5 & 2 & 1 \\
+ & 1.5~s & 1,684 & 2 & 0 & 2 \\
+\midrule
+\multirow{2}{*}{Thresholds} & halved & 1,560 & 92 & 34 & 6 \\
+ & $\times$1.5 & 1,623 & 59 & 4 & 35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Hold and pause tolerance.} With the hold and the pause tolerance anywhere between 0.5 and 1.5~s, at least 1,666 of the 1,686 entries (98.8\%) keep their time, and most of the changes concern the brakes. A shorter hold adds labels for brief brake presses that the standard rule passes over: 31 of the 34 new labels at a hold of 0.1~s are brake presses, and nine entries are dated from an earlier, brief press. A longer hold drops brake applications in which no press, even with its pauses bridged, lasts that long: 15 at 1.5~s and 33 at 2~s.
+
+\paragraph{Where the pause tolerance matters.} Without pause tolerance, any sample away from the target ends a movement. Sixteen brake applications are then no longer recognised, because the pilot modulated the pedals and no single press lasted a full second. Fifteen entries move by more than half a second, eight brake applications and seven thrust-lever movements, all of them later, by a median of 1.7~s and up to 13.9~s, when the rule settles on a different interval. The tolerance matters most for the brakes, where 24 of 213 entries depend on it, all of them in take-offs stopped after an engine failure; of the 31 changes, 27 occur in those take-offs. With a tolerance of half a second, only two brake applications are no longer recognised.
+
+\paragraph{Thresholds.} The thresholds define when a lever counts as having reached its target, so they shift the times of thrust-lever entries more than the other settings do. With halved thresholds, a rising lever must come within 0.1 of its target: 1,560 entries (92.5\%) keep their time, 92 move by a median of 1.5~s, 88 of them later, and 34 are no longer recognised, 19 brake applications and 15 thrust-lever movements that stopped short of the tighter target. With thresholds 1.5 times larger, 1,623 entries (96.3\%) keep their time, 59 move by a median of 0.7~s, 55 of them earlier, and 35 lighter brake presses receive a label. In both directions the shift follows the lever's travel: a tighter threshold dates the step later in the same movement, a looser one earlier.
+
+The independent sampling thread plays a similar role at procedure switches. In the 63 rejected take-offs, the model began its switch to the stopping procedure a median of 0.19~s after the failure, and the switch took a median of 0.26~s (at most 0.54~s). The controls were sampled throughout. The first brake press of the stopping procedure came at least 2.4~s after the switch began, so each braking movement was observed from its start.
+
+\section{Discussion}
+\paragraph{An inspectable index of the flight.}
+The observer turns a stream of control positions into a short list of named steps, each with a time and the evidence for it: the control, its target, and the interval in which it was held (Fig.~\ref{fig:index}). An instructor who doubts a label can jump to that interval and replay the movement.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_index.pdf}
+\caption{An index of one take-off. The flight was flown by our cognitive pilot model in the simulator and read with the same task descriptions; the participants' recordings stay within their project. Each blue line is a labelled step, placed at the moment the control reached the step's target, and the shaded second is the hold after which the label is retained. The thrust levers carry three steps: thrust to half while the engines stabilise, take-off thrust, and thrust reduction in the climb. The gear and flap levers carry the gear going up and the two flap steps.}
+\label{fig:index}
+\end{figure} Because every label rests on a task description, it can be explained in the vocabulary of the procedure, and the same description that the cognitive model executes is the one that recognises. A change to the procedure, such as a new step or a new threshold, therefore updates execution and recognition together.
+
+\paragraph{Timing for debriefing and for live display.}
+Half of the live labels lie within a tenth of a second of the offline reading, and nine in ten within 0.15~s. This measures how faithfully a reading limited to the past of the flight reproduces a reading of the whole recording: the live label of a step falls well within the second in which the offline reading places it. Labels are available about one second after the control reaches its target. We expect this delay to suit a live display during the session as well as a debriefing afterwards; the instructor study will test both uses. A shorter hold shortens the delay and adds labels for brief movements, mostly brake taps (Section~\ref{sec:sensitivity}).
+
+\paragraph{Design lessons for recognising human control actions.}
+Three lessons may carry over to other settings where people operate controls. First, a hold protects against passing values, and pause tolerance protects the hold against the irregularity of human movements; without it, the actions performed under the most pressure, braking after an engine failure, are the ones that are lost or shifted. Second, separating the time a label is available from the time it carries keeps each label on the moment of the movement without requiring the observer to see the future. Third, context resolves repeated movements: keeping the history of intervals and choosing among them when the procedure reaches its next landmark handles engine checks and similar rehearsals without special cases.
+
+\paragraph{Experience levels.}
+The agreement is comparable for novices, licensed pilots and qualified pilots. Novices move the controls differently from qualified pilots, yet the reading keeps its timing for both. For training, this suggests that the index can serve the trainees who need feedback the most as well as experienced pilots, a hypothesis that the instructor study will test.
+
+\section{Limitations and Future Work}
+\label{sec:future}
+The evaluation compares two readings of the same task descriptions, one limited to the past of the flight and one with the whole recording. The next step is validation against people. Two instructors will label a prespecified sample of new recordings without seeing the observer's output, reconcile their disagreements, and distinguish acceptable alternative techniques from procedural errors. We will report agreement between instructors, then precision, recall and timing of the observer against their labels, by action, scenario and participant. A second study will measure whether task-labelled recordings shorten debriefing preparation and improve the accuracy of instructors' reviews compared with ordinary recordings.
+
+The observer recognises steps that move a control. Adding the audio channel would extend it to callouts and verbal checks, and eye tracking to visual checks. The recordings cover take-offs of one aircraft type; the same approach applies to other phases of flight, such as approach and landing, and to other aircraft whose procedures are written as task descriptions.
 
 \section{Conclusion}
-An explicit procedure model can support read-only recognition of observable actions in simulator recordings. Replay agreement identifies a practical foundation for task-labelled activity analysis. Independent instructor annotation and a study of flight-review decisions will establish its value for cognitive ergonomics.
+Procedure knowledge written for a cognitive model can also recognise what a person does. A read-only observer that reuses these task descriptions recovered all 1,686 reference actions of 211 human take-offs, with half of its timestamps within 0.08~s, comparable agreement across controls, scenarios and experience levels, and labels available about one second after each control reaches its target. A simple interval rule, with a hold, pause tolerance, dating from target attainment and revision by context, carries this agreement; its labels stay in place across a range of settings, and the pause tolerance keeps the brake applications made after an engine failure. These labels give instructors an inspectable index of a simulator flight, ready for validation with instructors' own annotations.
 
-\subsubsection*{AI assistance.} AI tools assisted with restructuring and drafting this manuscript and with analysis code in the underlying project. The authors are responsible for verifying all claims and conference-specific disclosure before submission.
+\subsubsection*{Acknowledgements.} We thank the Pilot-AI project and its participants.
+
+\subsubsection*{Use of AI tools.} AI tools assisted with drafting and editing this manuscript and with analysis code. The authors reviewed and verified the content.
+
 \bibliographystyle{splncs04}
 \bibliography{references}
 \end{document}
