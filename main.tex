@@ -31,7 +31,7 @@ Universit\'e du Qu\'ebec \`a Montr\'eal, Montr\'eal QC H2X 3Y7, Canada\\
 \maketitle
 
 \begin{abstract}
-During a simulator debriefing, an instructor needs to find when a trainee performed each step of a procedure, while the recorder stores only control positions and aircraft states. We present a read-only observer that reuses the task descriptions executed by a cognitive pilot model and turns a recorded flight into named, time-stamped procedure steps. For each observable action, the description names the control to watch, the position it must reach and the part of the procedure in which the movement counts. The observer retains a movement once the control has stayed at its target for one second, tolerates brief pauses, dates each action from the moment the control reached its target, and revises a label when later context shows which movement belonged to the step. We replayed 211 take-offs flown by twelve participants, 107 of them with an engine failure, and compared the observer with an offline program that reads each whole recording. The observer matched all 1,686 reference actions with one additional recognition. Half of its timestamps lie within 0.08~s of the reference, with comparable agreement across actions, scenarios and levels of experience, and each label is available about one second after the control reaches its target. A sensitivity analysis shows that the labels stay in place across a range of settings of the rule, and that tolerating pauses keeps the brake applications made after an engine failure. The labels give instructors an inspectable index of a flight; a study with independent instructor annotations comes next.
+During a simulator debriefing, an instructor needs to find when a trainee performed each step of a procedure, while the recorder stores only control positions and aircraft states. We present a read-only observer that reuses the task descriptions executed by a cognitive pilot model and turns a recorded flight into named, time-stamped procedure steps. For each observable action, the description names the control to watch, the position it must reach and the part of the procedure in which the movement counts. The observer retains a movement once the control has stayed at its target for one second, tolerates brief pauses, dates each action from the moment the control reached its target, and revises a label when later context shows which movement belonged to the step. We replayed 211 take-offs flown by twelve participants, 107 of them with an engine failure, and compared the observer with an offline program that reads each whole recording. The observer matched all 1,686 reference actions with one additional recognition. Half of its timestamps lie within 0.06~s of the reference and four in five within a tenth of a second, with comparable agreement across actions, scenarios and levels of experience, and each label is available about one second after the control reaches its target. A sensitivity analysis shows that the labels stay in place across a range of settings of the rule, and that tolerating pauses keeps the brake applications made after an engine failure. The labels give instructors an inspectable index of a flight; a study with independent instructor annotations comes next.
 \keywords{Activity recognition \and Procedural knowledge \and Model tracing \and Simulator debriefing \and Cognitive ergonomics}
 \end{abstract}
 
@@ -46,7 +46,7 @@ This paper asks how closely such an observer recovers the steps of human take-of
 \begin{enumerate}
 \item A read-only observer that reuses executable procedure knowledge for recognition and ties every label to a named task and to the control evidence behind it.
 \item A rule for recognising human control movements: a hold of one second, tolerance of brief pauses, dating from the moment the control reaches its target, and revision when later context identifies the movement that belongs to a step.
-\item A replay evaluation on 211 take-offs by twelve participants in three scenarios, with complete coverage, a median timing difference of 0.08~s, comparable agreement across actions, scenarios and experience levels, and labels available about one second after each control reaches its target.
+\item A replay evaluation on 211 take-offs by twelve participants in three scenarios, with complete coverage, a median timing difference of 0.06~s, comparable agreement across actions, scenarios and experience levels, and labels available about one second after each control reaches its target.
 \item A sensitivity analysis of the rule's settings on the same recordings, which shows that the labels are stable across a range of settings and that the pause tolerance matters for brake applications after an engine failure.
 \end{enumerate}
 
@@ -113,7 +113,7 @@ All results are pooled over entries, with distributions by scenario, action, exp
 
 \section{Results}
 \subsection{Coverage and Timing}
-The observer matched all 1,686 reference entries in the 211 take-offs (Table~\ref{tab:scenario}). It produced one additional recognition, a brake application during a rejected take-off, among 1,687 labels. The median absolute difference between matched times was 0.08~s: half of the labels sit within a tenth of a second of the reference. Only two of the 1,686 differences exceed one second, the largest being 1.85~s. The three scenarios give the same picture, with medians from 0.07 to 0.09~s, and the twelve participant medians lie between 0.06 and 0.09~s.
+The observer matched all 1,686 reference entries in the 211 take-offs (Table~\ref{tab:scenario}), and every participant had all of their entries matched. The reference also judges 103 entries for which the recording holds no qualifying movement, most of them a brake step performed with the other pedal or a flap selection outside the recording. The observer left 102 of them unlabelled; its one additional recognition, a brake application during a rejected take-off, is the remaining one, among 1,687 labels. The median absolute difference between matched times was 0.06~s: four labels in five sit within a tenth of a second of the reference, and 98\% within two tenths. Three of the 1,686 differences exceed one second. The three scenarios give the same picture, with medians from 0.06 to 0.07~s. The twelve participant medians lie between 0.05 and 0.07~s, and resampling participants gives a 95\% interval of 0.057 to 0.063~s for the pooled median. All three criteria fixed before the replay are met by a wide margin. The protocol also required that a control already in place when a failure procedure begins receive no label: the observer labelled none of the 86 such actions.
 
 \begin{table}[t]
 \caption{Agreement with the offline reference by scenario. An entry pairs a procedure step with a control. Times are absolute differences between the observer's and the reference's time for the same entry.}
@@ -123,17 +123,17 @@ The observer matched all 1,686 reference entries in the 211 take-offs (Table~\re
 \toprule
 Scenario & Take-offs & Entries matched & Additional & Median difference (s) \\
 \midrule
-Routine take-off & 104 & 947 / 947 & 0 & 0.07 \\
-Stopped after a failure & 63 & 489 / 489 & 1 & 0.09 \\
-Continued after a failure & 44 & 250 / 250 & 0 & 0.08 \\
+Routine take-off & 104 & 947 / 947 & 0 & 0.06 \\
+Stopped after a failure & 63 & 489 / 489 & 1 & 0.07 \\
+Continued after a failure & 44 & 250 / 250 & 0 & 0.06 \\
 \midrule
-All & 211 & 1,686 / 1,686 & 1 & 0.08 \\
+All & 211 & 1,686 / 1,686 & 1 & 0.06 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Across Actions and Experience}
-Agreement is close for every kind of control (Fig.~\ref{fig:agreement}a, Table~\ref{tab:family}). Thrust levers account for 1,161 entries, with a median difference of 0.08~s; brakes for 213, gear lever for 147 and flap lever for 165, with medians of 0.06 to 0.08~s. In every group, nine differences in ten are under 0.17~s. Agreement is also comparable across experience levels: the median difference is 0.08~s for qualified pilots (600 entries), 0.08~s for licensed pilots (286) and 0.07~s for novices (800).
+Agreement is close for every kind of control (Fig.~\ref{fig:agreement}a, Table~\ref{tab:family}). Thrust levers account for 1,161 entries, with a median difference of 0.06~s; brakes for 213, gear lever for 147 and flap lever for 165, with medians of 0.05 to 0.07~s. In every group, nine differences in ten are under 0.15~s. Agreement is also comparable across experience levels: the median difference is 0.06~s for qualified pilots (600 entries), for licensed pilots (286) and for novices (800), with participant medians from 0.06 to 0.07~s for qualified pilots, 0.06~s for both licensed pilots and 0.05 to 0.07~s for novices.
 
 \begin{figure}[t]
 \centering
@@ -151,22 +151,22 @@ Agreement is close for every kind of control (Fig.~\ref{fig:agreement}a, Table~\
 \toprule
  & Group & Entries & Median (s) & Middle half (s) \\
 \midrule
-\multirow{4}{*}{Control} & Thrust levers & 1,161 & 0.08 & 0.04 to 0.11 \\
- & Brakes & 213 & 0.07 & 0.04 to 0.11 \\
- & Flap lever & 165 & 0.06 & 0.05 to 0.09 \\
- & Gear lever & 147 & 0.08 & 0.04 to 0.11 \\
+\multirow{4}{*}{Control} & Thrust levers & 1,161 & 0.06 & 0.04 to 0.09 \\
+ & Brakes & 213 & 0.06 & 0.03 to 0.09 \\
+ & Flap lever & 165 & 0.05 & 0.03 to 0.08 \\
+ & Gear lever & 147 & 0.07 & 0.03 to 0.09 \\
 \midrule
-\multirow{3}{*}{Experience} & Qualified (5 participants) & 600 & 0.08 & 0.05 to 0.10 \\
- & Licensed (2 participants) & 286 & 0.08 & 0.05 to 0.11 \\
- & Novice (5 participants) & 800 & 0.07 & 0.04 to 0.10 \\
+\multirow{3}{*}{Experience} & Qualified (5 participants) & 600 & 0.06 & 0.04 to 0.09 \\
+ & Licensed (2 participants) & 286 & 0.06 & 0.03 to 0.09 \\
+ & Novice (5 participants) & 800 & 0.06 & 0.03 to 0.09 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{When a Label Becomes Available}
-Labels became available a median of 1.08~s after the control reached its target (middle half 1.04 to 1.12~s, at most 1.30~s; Fig.~\ref{fig:agreement}b). One second of this delay is the hold; the remainder is the sampling interval and the processing of the sample. The delay is comparable for every control. Dating from target attainment keeps this delay out of the label's time: a display can show the step about one second after the pilot performed it, at the moment the pilot performed it.
+Labels became available a median of 1.07~s after the control reached its target (middle half 1.01 to 1.10~s, at most 1.35~s; Fig.~\ref{fig:agreement}b). One second of this delay is the hold; the remainder is the sampling interval and the processing of the sample. The delay is comparable for every control. Dating from target attainment keeps this delay out of the label's time: a display can show the step about one second after the pilot performed it, at the moment the pilot performed it.
 
-Seven labels changed their time once later evidence arrived, all on the thrust levers in routine take-offs. In these flights the pilot advanced the thrust levers twice before lifting off. The observer first labelled the earlier movement, then moved the label to the movement in progress at rotation, as the procedure's context requires.
+Nine labels changed their time once later evidence arrived. Eight are on the thrust levers in routine take-offs. In these flights the pilot advanced the thrust levers twice before lifting off. The observer first labelled the earlier movement, then moved the label to the movement in progress at rotation, as the procedure's context requires. The ninth is a brake release in a take-off stopped after a failure. Shortly after releasing the brakes, the pilot touched the pedals for about a second; when the failure was detected, the observer moved the label to the end of this touch. Its difference of 3.67~s is the largest of the replay; the next largest are 1.84 and 1.18~s.
 
 \subsection{Sensitivity to the Rule's Settings}
 \label{sec:sensitivity}
@@ -204,7 +204,7 @@ Setting & Value & Unchanged & Moved & Not recognised & New \\
 
 \paragraph{Thresholds.} The thresholds define when a lever counts as having reached its target, so they shift the times of thrust-lever entries more than the other settings do. With halved thresholds, a rising lever must come within 0.1 of its target: 1,560 entries (92.5\%) keep their time, 92 move by a median of 1.5~s, 88 of them later, and 34 are no longer recognised, 19 brake applications and 15 thrust-lever movements that stopped short of the tighter target. With thresholds 1.5 times larger, 1,623 entries (96.3\%) keep their time, 59 move by a median of 0.7~s, 55 of them earlier, and 35 lighter brake presses receive a label. In both directions the shift follows the lever's travel: a tighter threshold dates the step later in the same movement, a looser one earlier.
 
-The independent sampling thread plays a similar role at procedure switches. In the 63 rejected take-offs, the model began its switch to the stopping procedure a median of 0.19~s after the failure, and the switch took a median of 0.26~s (at most 0.54~s). The controls were sampled throughout. The first brake press of the stopping procedure came at least 2.4~s after the switch began, so each braking movement was observed from its start.
+The independent sampling thread keeps the reading continuous when the procedure changes. In the 63 rejected take-offs, the model began its switch to the stopping procedure a median of 0.18~s after the failure, and the switch took a median of 0.21~s (at most 0.42~s). The controls were sampled throughout. The pilots' first thrust-lever movement of the stopping procedure began at least 0.7~s after the failure and at least 0.29~s after the switch had completed, and their first brake press at least 2.2~s after the switch began. Each movement of the stopping procedure was therefore observed from its start.
 
 \section{Discussion}
 \paragraph{An inspectable index of the flight.}
@@ -218,7 +218,7 @@ The observer turns a stream of control positions into a short list of named step
 \end{figure} Because every label rests on a task description, it can be explained in the vocabulary of the procedure, and the same description that the cognitive model executes is the one that recognises. A change to the procedure, such as a new step or a new threshold, therefore updates execution and recognition together.
 
 \paragraph{Timing for debriefing and for live display.}
-Half of the live labels lie within a tenth of a second of the offline reading, and nine in ten within 0.15~s. This measures how faithfully a reading limited to the past of the flight reproduces a reading of the whole recording: the live label of a step falls well within the second in which the offline reading places it. Labels are available about one second after the control reaches its target. We expect this delay to suit a live display during the session as well as a debriefing afterwards; the instructor study will test both uses. A shorter hold shortens the delay and adds labels for brief movements, mostly brake taps (Section~\ref{sec:sensitivity}).
+Four live labels in five lie within a tenth of a second of the offline reading, and nine in ten within 0.14~s. This measures how faithfully a reading limited to the past of the flight reproduces a reading of the whole recording: the live label of a step falls well within the second in which the offline reading places it. Labels are available about one second after the control reaches its target. We expect this delay to suit a live display during the session as well as a debriefing afterwards; the instructor study will test both uses. A shorter hold shortens the delay and adds labels for brief movements, mostly brake taps (Section~\ref{sec:sensitivity}).
 
 \paragraph{Design lessons for recognising human control actions.}
 Three lessons may carry over to other settings where people operate controls. First, a hold protects against passing values, and pause tolerance protects the hold against the irregularity of human movements; without it, the actions performed under the most pressure, braking after an engine failure, are the ones that are lost or shifted. Second, separating the time a label is available from the time it carries keeps each label on the moment of the movement without requiring the observer to see the future. Third, context resolves repeated movements: keeping the history of intervals and choosing among them when the procedure reaches its next landmark handles engine checks and similar rehearsals without special cases.
@@ -233,7 +233,7 @@ The evaluation compares two readings of the same task descriptions, one limited 
 The observer recognises steps that move a control. Adding the audio channel would extend it to callouts and verbal checks, and eye tracking to visual checks. The recordings cover take-offs of one aircraft type; the same approach applies to other phases of flight, such as approach and landing, and to other aircraft whose procedures are written as task descriptions.
 
 \section{Conclusion}
-Procedure knowledge written for a cognitive model can also recognise what a person does. A read-only observer that reuses these task descriptions recovered all 1,686 reference actions of 211 human take-offs, with half of its timestamps within 0.08~s, comparable agreement across controls, scenarios and experience levels, and labels available about one second after each control reaches its target. A simple interval rule, with a hold, pause tolerance, dating from target attainment and revision by context, carries this agreement; its labels stay in place across a range of settings, and the pause tolerance keeps the brake applications made after an engine failure. These labels give instructors an inspectable index of a simulator flight, ready for validation with instructors' own annotations.
+Procedure knowledge written for a cognitive model can also recognise what a person does. A read-only observer that reuses these task descriptions recovered all 1,686 reference actions of 211 human take-offs, with half of its timestamps within 0.06~s, comparable agreement across controls, scenarios and experience levels, and labels available about one second after each control reaches its target. A simple interval rule, with a hold, pause tolerance, dating from target attainment and revision by context, carries this agreement; its labels stay in place across a range of settings, and the pause tolerance keeps the brake applications made after an engine failure. These labels give instructors an inspectable index of a simulator flight, ready for validation with instructors' own annotations.
 
 \subsubsection*{Acknowledgements.} We thank the Pilot-AI project and its participants.
 
