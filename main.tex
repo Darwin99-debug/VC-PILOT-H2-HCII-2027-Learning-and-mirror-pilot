@@ -7,8 +7,6 @@
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{multirow}
-\usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta}
 \usepackage[hyphens]{url}
 
 \renewcommand{\topfraction}{0.92}
@@ -54,22 +52,8 @@ This paper asks how closely such an observer (Fig.~\ref{fig:overview}) recovers 
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[font=\footnotesize, node distance=4mm,
-  every node/.append style={execute at begin node={\hyphenpenalty=10000\relax}},
-  box/.style={draw=black!55, rounded corners=2pt, align=center, inner sep=2pt, minimum height=15mm, text width=25mm},
-  res/.style={rounded corners=2pt, fill=blue!7, align=center, inner sep=2pt, minimum height=16mm, text width=25mm},
-  arr/.style={-{Latex[length=2mm]}, black!60, thick}]
-\node[box] (sim) {\textbf{Simulator}\\[1pt] position of each control, ten times a second};
-\node[box, right=of sim] (proc) {\textbf{Procedure}\\[1pt] each step names a control and its target};
-\node[box, right=of proc] (rule) {\textbf{Interval rule}\\[1pt] target reached and held for one second};
-\node[box, right=of rule] (out) {\textbf{Named steps}\\[1pt] ``gear up at 34.7~s'', ready for the debriefing};
-\draw[arr] (sim) -- (proc); \draw[arr] (proc) -- (rule); \draw[arr] (rule) -- (out);
-\node[res, below=3mm of sim] {\textbf{1,686 of 1,686}\\ steps labelled};
-\node[res, below=3mm of proc] {\textbf{0.06~s}\\ median gap to the offline reference};
-\node[res, below=3mm of rule] {\textbf{1.07~s}\\ until the label is shown};
-\node[res, below=3mm of out] {\textbf{12 of 12}\\ participants with medians of 0.05 to 0.07~s};
-\end{tikzpicture}
-\caption{The observer at a glance. It reads the simulator's controls, compares them with the steps of the written procedure, and keeps a step once its control has reached the target and stayed there for one second (top row). The procedure is the same description that the cognitive pilot model executes. On 211 recorded take-offs the observer labelled every scored step, within a median 0.06~s of an offline program that sees the whole flight, about one second after the control reached its target, with the same agreement for every participant (shaded row). The take-offs come from twelve participants in three scenarios: routine, stopped after an engine failure, continued after an engine failure.}
+\includegraphics[width=\linewidth]{fig_overview.pdf}
+\caption{One written procedure, two uses. The cognitive pilot model executes each step; the observer reads the same step to recognise it in a recorded flight, which it sees only up to the present moment, and keeps a step once its control has held the target for one second. An offline program reads each whole recording with the same procedure and serves as the reference. Bottom: results on 211 take-offs flown by twelve participants, with a step counted once per control. The observer takes the same decision as the offline reading on 1,788 of 1,789 steps, labelled or left unlabelled; its times lie a median 0.06~s from the reference, under one recording sample; each label appears one second (the hold) plus 0.07~s after the control reaches its target; and the median gap of every participant lies between 0.05 and 0.07~s. The named steps are those of the flight in Fig.~\ref{fig:index}.}
 \label{fig:overview}
 \end{figure}
 
@@ -100,8 +84,8 @@ Human movements are not clean steps. A pilot may push a lever past the target an
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\linewidth]{fig_rule.pdf}
-\caption{How the observer turns a pedal signal into a step, on synthetic brake signals sampled ten times a second. (a) Three brief presses with short releases between them count as one braking step: the step is dated when the pedal first reaches its target (solid line) and its label is shown once the pedal has been held for one second (dashed line). (b) A touch released after less than one second produces no label, which keeps brushes of the pedals out of the record.}
+\includegraphics[width=0.865\linewidth]{fig_rule.pdf}
+\caption{How the observer turns a pedal signal into a step, on synthetic brake signals sampled ten times a second. The grey dashed line is the level at which the pedal counts as having reached its target. (a) Three presses with short releases between them form one movement and one braking step: the step is dated when the pedal first reaches its target (solid line), and its label is shown once the pedal has been held for one second (dashed line). (b) A touch that stays at the target for less than one second, here 0.7~s, produces no step, which keeps brushes of the pedals out of the record.}
 \label{fig:rule}
 \end{figure}
 
@@ -194,7 +178,7 @@ Agreement is close for every kind of control (Fig.~\ref{fig:agreement}a, Table~\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{fig_agreement.pdf}
-\caption{How closely and how soon the observer labels the 1,686 steps of the 211 take-offs. How to read a curve: a point at 0.1~s and 80\% means that 80\% of the steps lie within 0.1~s of the reference; the closer a curve hugs the upper left corner, the closer the agreement. Numbers in brackets are steps. (a) Gap between the observer's time and the offline reference, by control: 98\% of the steps fall within 0.2~s. (b) The same gap by experience level: the curves for novices, licensed and type-rated pilots overlap. (c) Time from the moment the control reached its target to the label on the instructor's display: one second of hold, then about 0.07~s of processing.}
+\caption{How closely and how soon the observer labels the 1,686 steps of the 211 take-offs, with a step counted once per control (numbers in brackets). Dot: median; thick bar: middle half of the steps; thin bar: up to 90\% of them. (a) Difference between the observer's time and the offline reading, for all steps, by control and by experience level. Every group has a median between 0.05 and 0.07~s, within one recording sample (grey band). (b) Time from the moment the control reached its target to the moment its label is available: the one-second hold, then a median 0.07~s.}
 \label{fig:agreement}
 \end{figure}
 
@@ -269,7 +253,7 @@ The observer turns a stream of control positions into a short list of named step
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{fig_index.pdf}
-\caption{What the observer produces for one take-off: six named steps with their times (top), each tied to the control movement that supports it (below). A blue line dates the step at the moment the control reached its target, the shaded second is the hold, and the orange dot is the moment the label appears. The flight was flown by our cognitive pilot model in the simulator and read with the same task descriptions; the participants' recordings stay within their project.}
+\caption{What the observer produces for one take-off: each named step with its time, tied to the control movement behind it. A blue line marks the time the step carries, when the control reached its target; the shaded second is the hold; the orange dot is the moment the label becomes available. Times run from the start of the take-off roll; the flap lever was set for take-off before the roll. The flight was flown in the simulator by our cognitive pilot model (Airbus A330, X-Plane~12) and read with the same procedure; the participants' recordings stay within their project.}
 \label{fig:index}
 \end{figure} Because every label rests on a task description, it can be explained in the vocabulary of the procedure, and the same description that the cognitive model executes is the one that recognises. A change to the procedure, such as a new step or a new threshold, therefore updates execution and recognition together.
 
