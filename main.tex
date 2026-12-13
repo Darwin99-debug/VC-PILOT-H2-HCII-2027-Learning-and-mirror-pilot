@@ -7,6 +7,8 @@
 \usepackage{booktabs}
 \usepackage{amsmath}
 \usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
 \usepackage[hyphens]{url}
 
 \renewcommand{\topfraction}{0.92}
@@ -42,13 +44,35 @@ Two broad routes lead from recorded signals to named activities. Learned recogni
 
 We follow the second route and reuse knowledge that already exists. Our cognitive pilot model executes flight procedures written as explicit task descriptions~\cite{kengne_cpilot_2026,courtemanche_ontological_2022}. A task states its preconditions, the aircraft state it waits for, and the actions it performs, each action naming a simulator control and the value it should reach. The same description can be read in the other direction: when the recorded control reaches that value, at the point of the procedure where the task applies, the step has been performed. We call the program that reads a flight in this way the \emph{observer}. It reads recorded or live simulator data, one sample at a time, and sends no command to the simulator.
 
-This paper asks how closely such an observer recovers the steps of human take-offs, and what each of its design choices contributes. We compare it with an offline program that applies the same task descriptions to each whole recording, so that it can look ahead in time. The comparison measures whether an observer limited to the past of the flight finds the same actions at the same times. Our contributions are:
+This paper asks how closely such an observer (Fig.~\ref{fig:overview}) recovers the steps of human take-offs, and what each of its design choices contributes. We compare it with an offline program that applies the same task descriptions to each whole recording, so that it can look ahead in time. The comparison measures whether an observer limited to the past of the flight finds the same actions at the same times. Our contributions are:
 \begin{enumerate}
 \item A read-only observer that reuses executable procedure knowledge for recognition and ties every label to a named task and to the control evidence behind it.
 \item A rule for recognising human control movements: a hold of one second, tolerance of brief pauses, dating from the moment the control reaches its target, and revision when later context identifies the movement that belongs to a step.
 \item A replay evaluation on 211 take-offs by twelve participants in three scenarios, with complete coverage, a median timing difference of 0.06~s, comparable agreement across actions, scenarios and experience levels, and labels available about one second after each control reaches its target.
 \item A sensitivity analysis of the rule's settings on the same recordings, which shows that the labels are stable across a range of settings and that the pause tolerance matters for brake applications after an engine failure.
 \end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=4mm,
+  every node/.append style={execute at begin node={\hyphenpenalty=10000\relax}},
+  box/.style={draw=black!55, rounded corners=2pt, align=center, inner sep=2pt, minimum height=15mm, text width=25mm},
+  res/.style={rounded corners=2pt, fill=blue!7, align=center, inner sep=2pt, minimum height=16mm, text width=25mm},
+  arr/.style={-{Latex[length=2mm]}, black!60, thick}]
+\node[box] (sim) {\textbf{Simulator}\\[1pt] position of each control, ten times a second};
+\node[box, right=of sim] (proc) {\textbf{Procedure}\\[1pt] each step names a control and its target};
+\node[box, right=of proc] (rule) {\textbf{Interval rule}\\[1pt] target reached and held for one second};
+\node[box, right=of rule] (out) {\textbf{Named steps}\\[1pt] ``gear up at 34.7~s'', ready for the debriefing};
+\draw[arr] (sim) -- (proc); \draw[arr] (proc) -- (rule); \draw[arr] (rule) -- (out);
+\node[res, below=3mm of sim] {\textbf{1,686 of 1,686}\\ steps labelled};
+\node[res, below=3mm of proc] {\textbf{0.06~s}\\ median gap to the offline reference};
+\node[res, below=3mm of rule] {\textbf{1.07~s}\\ until the label is shown};
+\node[res, below=3mm of out] {\textbf{12 of 12}\\ participants with medians of 0.05 to 0.07~s};
+\end{tikzpicture}
+\caption{The observer at a glance. It reads the simulator's controls, compares them with the steps of the written procedure, and keeps a step once its control has reached the target and stayed there for one second (top row). The procedure is the same description that the cognitive pilot model executes. On 211 recorded take-offs the observer labelled every scored step, within a median 0.06~s of an offline program that sees the whole flight, about one second after the control reached its target, with the same agreement for every participant (shaded row). The take-offs come from twelve participants in three scenarios: routine, stopped after an engine failure, continued after an engine failure.}
+\label{fig:overview}
+\end{figure}
+
 
 \section{Related Work}
 \paragraph{Following a person through a task model.}
@@ -76,8 +100,8 @@ Human movements are not clean steps. A pilot may push a lever past the target an
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.82\linewidth]{fig_rule.pdf}
-\caption{The interval rule, illustrated on a synthetic brake signal sampled ten times a second. The three presses each last less than one second. Because the releases between them last less than one second, the rule treats the presses as one movement (shaded). The label is retained once the movement has lasted one second (dashed line), and it is dated from the moment the control reached its target (solid line).}
+\includegraphics[width=\linewidth]{fig_rule.pdf}
+\caption{How the observer turns a pedal signal into a step, on synthetic brake signals sampled ten times a second. (a) Three brief presses with short releases between them count as one braking step: the step is dated when the pedal first reaches its target (solid line) and its label is shown once the pedal has been held for one second (dashed line). (b) A touch released after less than one second produces no label, which keeps brushes of the pedals out of the record.}
 \label{fig:rule}
 \end{figure}
 
@@ -165,12 +189,12 @@ All & 211 & 1,686 / 1,686 & 1 & 0.06 \\
 \end{table}
 
 \subsection{Across Actions and Experience}
-Agreement is close for every kind of control (Fig.~\ref{fig:agreement}a, Table~\ref{tab:family}). Thrust levers account for 1,161 entries, with a median difference of 0.06~s; brakes for 213, gear lever for 147 and flap lever for 165, with medians of 0.05 to 0.07~s. In every group, nine differences in ten are under 0.15~s. Agreement is also comparable across experience levels: the median difference is 0.06~s for qualified pilots (600 entries), for licensed pilots (286) and for novices (800), with participant medians from 0.06 to 0.07~s for qualified pilots, 0.06~s for both licensed pilots and 0.05 to 0.07~s for novices.
+Agreement is close for every kind of control (Fig.~\ref{fig:agreement}a, Table~\ref{tab:family}). Thrust levers account for 1,161 entries, with a median difference of 0.06~s; brakes for 213, gear lever for 147 and flap lever for 165, with medians of 0.05 to 0.07~s. In every group, nine differences in ten are under 0.15~s. Agreement is also comparable across experience levels (Fig.~\ref{fig:agreement}b): the median difference is 0.06~s for qualified pilots (600 entries), for licensed pilots (286) and for novices (800), with participant medians from 0.06 to 0.07~s for qualified pilots, 0.06~s for both licensed pilots and 0.05 to 0.07~s for novices.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{fig_agreement.pdf}
-\caption{Timing of the recognised actions, by control. (a) Absolute difference between the observer's and the reference's time for the same entry. (b) Delay between the moment the control reached its target and the moment the observer retained the label. Boxes span the middle half of the entries, the black mark is the median and the line extends to the 90th percentile. The median difference is under a tenth of a second for every control, and labels are available close to one second after the control reaches its target.}
+\caption{How closely and how soon the observer labels the 1,686 steps of the 211 take-offs. How to read a curve: a point at 0.1~s and 80\% means that 80\% of the steps lie within 0.1~s of the reference; the closer a curve hugs the upper left corner, the closer the agreement. Numbers in brackets are steps. (a) Gap between the observer's time and the offline reference, by control: 98\% of the steps fall within 0.2~s. (b) The same gap by experience level: the curves for novices, licensed and type-rated pilots overlap. (c) Time from the moment the control reached its target to the label on the instructor's display: one second of hold, then about 0.07~s of processing.}
 \label{fig:agreement}
 \end{figure}
 
@@ -196,7 +220,7 @@ Agreement is close for every kind of control (Fig.~\ref{fig:agreement}a, Table~\
 \end{table}
 
 \subsection{When a Label Becomes Available}
-Labels became available a median of 1.07~s after the control reached its target (middle half 1.01 to 1.10~s, at most 1.35~s; Fig.~\ref{fig:agreement}b). One second of this delay is the hold; the remainder is the sampling interval and the processing of the sample. The delay is comparable for every control. Dating from target attainment keeps this delay out of the label's time: a display can show the step about one second after the pilot performed it, at the moment the pilot performed it.
+Labels became available a median of 1.07~s after the control reached its target (middle half 1.01 to 1.10~s, at most 1.35~s; Fig.~\ref{fig:agreement}c). One second of this delay is the hold; the remainder is the sampling interval and the processing of the sample. The delay is comparable for every control. Dating from target attainment keeps this delay out of the label's time: a display can show the step about one second after the pilot performed it, at the moment the pilot performed it.
 
 Nine labels changed their time once later evidence arrived. Eight are on the thrust levers in routine take-offs. In these flights the pilot advanced the thrust levers twice before lifting off. The observer first labelled the earlier movement, then moved the label to the movement in progress at rotation, as the procedure's context requires. The ninth is a brake release in a take-off stopped after a failure. Shortly after releasing the brakes, the pilot touched the pedals for about a second; when the failure was detected, the observer moved the label to the end of this touch. Its difference of 3.67~s is the largest of the replay; the next largest are 1.84 and 1.18~s.
 
@@ -245,7 +269,7 @@ The observer turns a stream of control positions into a short list of named step
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{fig_index.pdf}
-\caption{An index of one take-off. The flight was flown by our cognitive pilot model in the simulator and read with the same task descriptions; the participants' recordings stay within their project. Each blue line is a labelled step, placed at the moment the control reached the step's target, and the shaded second is the hold after which the label is retained. The thrust levers carry three steps: thrust to half while the engines stabilise, take-off thrust, and thrust reduction in the climb. The gear and flap levers carry the gear going up and the two flap steps.}
+\caption{What the observer produces for one take-off: six named steps with their times (top), each tied to the control movement that supports it (below). A blue line dates the step at the moment the control reached its target, the shaded second is the hold, and the orange dot is the moment the label appears. The flight was flown by our cognitive pilot model in the simulator and read with the same task descriptions; the participants' recordings stay within their project.}
 \label{fig:index}
 \end{figure} Because every label rests on a task description, it can be explained in the vocabulary of the procedure, and the same description that the cognitive model executes is the one that recognises. A change to the procedure, such as a new step or a new threshold, therefore updates execution and recognition together.
 
