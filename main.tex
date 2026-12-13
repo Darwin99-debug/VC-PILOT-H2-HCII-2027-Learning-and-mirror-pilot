@@ -106,6 +106,38 @@ An offline program provides the reference. It reads each recording as a whole, a
 
 The unit of comparison is an \emph{entry}: one step paired with one control. When a pilot moves both thrust levers for one step, the step contributes two entries. The score covers the steps that the reference judges observable in each flight. It excludes movements of the control stick, which are continuous and have no target position, and controls already in place when a failure procedure begins. The reference reads the take-off procedure and the stopping procedure in full. For the continued take-off, it reads the written procedure up to the start of the failure checklist, 13 of its 73 tasks: the climb, the gear, the rudder trim, the autopilot and full thrust. The observer reads the later steps as well; its labels on steps outside the scored entries are counted separately.
 
+The scored entries cover ten steps (Table~\ref{tab:steps}). The written take-off procedure has 29 tasks, 11 of which move a control: seven are scored, three move the control stick, and the autopilot switch is not in the recordings. The stopping procedure moves a control in three of its ten tasks; two are scored, and the third repeats the brake target of the second. Of the 13 tasks of the continued take-off read by the reference, five move a control: the gear is scored, full thrust is already set when the procedure begins, the stick has no target position, and the rudder trim and the autopilot switch are not in the recordings. The other tasks are callouts, visual checks and waits, and in the failure procedures the master warning button.
+
+\begin{table}[t]
+\caption{The ten scored steps. A step that moves both thrust levers or both brake pedals counts once per control. The window is the part of the flight in which a movement counts for the step.}
+\label{tab:steps}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lllr}
+\toprule
+Step & Control & Window & Entries \\
+\midrule
+\multicolumn{4}{l}{\emph{Routine take-off}} \\
+Thrust to half as the engines stabilise & Thrust levers & Ground & 414 \\
+Brake release & Left brake pedal & Ground & 139 \\
+Take-off thrust & Thrust levers & Ground & 416 \\
+Gear up & Gear lever & Airborne & 104 \\
+Thrust reduction for the climb & Thrust levers & Airborne & 206 \\
+Flaps to position 1 & Flap lever & Airborne & 100 \\
+Flaps retracted & Flap lever & Airborne & 65 \\
+\midrule
+\multicolumn{4}{l}{\emph{Stopping after an engine failure}} \\
+Reverse thrust & Thrust levers & After the failure & 125 \\
+Full braking & Brake pedals & After the failure & 74 \\
+\midrule
+\multicolumn{4}{l}{\emph{Continuing after an engine failure}} \\
+Gear up & Gear lever & After the failure & 43 \\
+\midrule
+All & & & 1,686 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Replay and Measures}
 The recorded flights were streamed to the observer one sample at a time, each at its recorded simulator time, as in a live session; one second of the hold is therefore one second of simulator time. Within each flight, an observer label matches a reference entry when both name the same step and the same control. We report three measures: the share of reference entries matched; additional recognitions, labels that the observer produced for an entry the reference judges but does not label; and the absolute difference between the observer's time and the reference time for each matched entry. Times are expressed on the recording's own time scale, aligned at the start of each replay. We also measured when each label became available: the delay between the control reaching its target and the moment the observer retained the label, read from the order of the replay log. Three criteria were fixed in the replay protocol before the replay: at least 90\% of the reference entries matched, a median difference of at most 1.5~s, and at most 10\% additional recognitions.
 
