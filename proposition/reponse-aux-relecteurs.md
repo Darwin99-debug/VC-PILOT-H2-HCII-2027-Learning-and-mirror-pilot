@@ -22,5 +22,7 @@ On ethics and privacy, the proposal now names the body that approved the Pilot-A
 
 You also asked about future research. The proposal and the conclusion of the full paper describe the next steps: annotation of the recordings by independent instructors, and a measure of how the labels affect the accuracy and time of flight reviews.
 
+With this letter we include the full paper in LNCS format (16 pages). It gives the tables and figures behind the results above, by scenario, by participant group and by type of control.
+
 Sincerely,
 Daril Kengne Wambo, Vanessa Mankejeu Ngolong and Roger Nkambou
